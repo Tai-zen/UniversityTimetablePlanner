@@ -103,9 +103,7 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
   const headEnd = config.customScripts?.headEnd ?? ''
   const bodyStart = config.customScripts?.bodyStart ?? ''
   const bodyEnd = config.customScripts?.bodyEnd ?? ''
-  const robotsTxt = config.robots?.index === false ? 'User-agent: *
-Disallow: /
-' : ''
+  const robotsTxt = config.robots?.index === false ? 'User-agent: *\nDisallow: /\n' : ''
 
   return {
     name: 'figma-site-configuration',
@@ -431,8 +429,7 @@ function figmaLinkedPackageSourcemaps(): Plugin {
       }
     } catch {}
     // Without a usable input map, map every line to itself.
-    const mappings = code.split('
-').map((_, i) => (i ? 'AACA' : 'AAAA'))
+    const mappings = code.split('\n').map((_, i) => (i ? 'AACA' : 'AAAA'))
     const map = { version: 3, sources: [file], sourcesContent: [code], names: [], mappings: mappings.join(';') }
     return { map, mapDir: path.dirname(file) }
   }
