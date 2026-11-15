@@ -367,7 +367,12 @@ function AuthScreen({
         if (error) throw error;
       }
     } catch (error) {
-      setAuthError(error instanceof Error ? error.message : "Authentication failed. Please try again.");
+      const authFailure = error as { status?: number; code?: string; message?: string };
+      if (authFailure.status === 429 || authFailure.code === "over_email_send_rate_limit") {
+        setAuthError("Supabase has temporarily limited new sign-up emails. Please wait before trying again. If this continues, configure a custom SMTP provider in Supabase so registration emails can be sent reliably.");
+      } else {
+        setAuthError(error instanceof Error ? error.message : "Authentication failed. Please try again.");
+      }
     } finally {
       setBusy(false);
     }
@@ -499,6 +504,7 @@ function AuthScreen({
               onChange={(e) => update("password", e.target.value)}
               placeholder="At least 6 characters"
               type="password"
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
             />
             {submitted && fields.password.length < 6 && (
               <small>Password must be at least 6 characters.</small>
@@ -514,6 +520,7 @@ function AuthScreen({
                 onChange={(e) => update("confirm", e.target.value)}
                 placeholder="Enter password again"
                 type="password"
+                autoComplete="new-password"
               />
               {submitted && fields.password !== fields.confirm && (
                 <small>Passwords do not match.</small>
