@@ -1,0 +1,25 @@
+name: Validate curriculum integration
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/live-curriculum-retrieval]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Check API JavaScript syntax
+        run: |
+          node --check server/index.js
+          node --check server/db.js
+          node --check server/curriculumService.js
+          node --check server/routes/curriculum.js
