@@ -1,3 +1,37 @@
+/* Dashboard next activity and saved-course preview */
+.hero-next-event { position: relative; z-index: 1; min-width: 0; }
+.hero-next-event .course-tag { display: inline-block; margin-bottom: .45rem; }
+.hero-next-event h3 { margin: 0 0 .35rem; }
+.hero-next-event .meta + .meta { margin-top: .2rem; }
+.dashboard-course-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: .55rem;
+  margin: .9rem 0;
+}
+.dashboard-course-chip {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: .2rem .5rem;
+  min-width: 0;
+  padding: .65rem .75rem;
+  border: 1px solid var(--border, #e4e7ec);
+  border-radius: 9px;
+  background: var(--surface-subtle, #f8faf8);
+}
+.dashboard-course-chip strong { font-size: .82rem; }
+.dashboard-course-chip span {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--muted, #667085);
+  font-size: .76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-course-chip small { color: var(--muted, #667085); font-size: .68rem; }
+.dashboard-course-more { grid-column: 1 / -1; margin: 0; color: var(--muted, #667085); font-size: .78rem; }
+
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap");
 @import "tailwindcss";
 
@@ -2787,4 +2821,288 @@ button {
   .timetable-actions button {
     flex: 1;
   }
+}
+
+
+/* Upcoming classes and exams on the dashboard */
+.upcoming-section { margin-top: 1.5rem; }
+.upcoming-list { display: grid; gap: 0.65rem; }
+.upcoming-item {
+  display: grid;
+  grid-template-columns: auto minmax(150px, 1fr) minmax(120px, auto) auto;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem;
+  border: 1px solid var(--border, #e4e7ec);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.upcoming-item:hover { border-color: var(--accent, #d5a34a); }
+.upcoming-kind {
+  padding: 0.35rem 0.55rem;
+  border-radius: 7px;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+.upcoming-kind.exam { color: #7045a6; background: #f1eafd; }
+.upcoming-kind.class { color: #176b55; background: #e6f5ef; }
+.upcoming-main { display: grid; gap: 0.25rem; min-width: 0; }
+.upcoming-main strong { overflow: hidden; text-overflow: ellipsis; }
+.upcoming-main small, .upcoming-venue { color: var(--muted, #667085); font-size: 0.82rem; }
+.upcoming-venue { text-align: right; }
+@media (max-width: 640px) {
+  .upcoming-item { grid-template-columns: auto 1fr auto; gap: 0.65rem; padding: 0.8rem; }
+  .upcoming-venue { grid-column: 2; text-align: left; }
+  .upcoming-item > svg { grid-column: 3; grid-row: 1; }
+}
+
+
+/* Manual timetable correction editor */
+.timetable-editor { margin-top: 1.25rem; }
+.editor-source-label { display: block; margin: 1rem 0 .45rem; font-size: .82rem; font-weight: 700; }
+.editor-source-text {
+  display: block;
+  width: 100%;
+  min-height: 150px;
+  padding: .85rem;
+  border: 1px solid var(--border, #d8ded8);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.editor-table-wrap { overflow-x: auto; margin-top: 1rem; }
+.editor-table { min-width: 920px; }
+.editor-table input {
+  width: 100%;
+  min-width: 85px;
+  padding: .5rem .55rem;
+  border: 1px solid var(--border, #d8ded8);
+  border-radius: 7px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: .82rem;
+}
+.editor-table td:first-child input { min-width: 105px; font-weight: 700; }
+.editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
+.editor-actions > span { flex: 1; }
+.text-button { border: 0; background: transparent; cursor: pointer; font: inherit; font-size: .78rem; }
+.text-button.danger { color: #c0392b; }
+
+
+/* =========================================================
+   Responsive layout pass: tablets, small tablets and phones
+   ========================================================= */
+*, *::before, *::after { box-sizing: border-box; }
+html { width: 100%; overflow-x: clip; }
+body, #root { width: 100%; min-width: 320px; min-height: 100%; overflow-x: clip; }
+img, svg, video, canvas { max-width: 100%; }
+button, input, select, textarea { max-width: 100%; }
+.page-content, .main-area, .app-shell, .content-area,
+.dashboard-grid, .dashboard-card, .card, .panel { min-width: 0; }
+.page-content { width: 100%; }
+.table-scroll, .editor-table-wrap, .schedule-scroll, .week-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.table-scroll table, .editor-table-wrap table { white-space: nowrap; }
+pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere; }
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .sidebar { width: 220px; }
+  .main-area { margin-left: 220px; }
+  .page-content { padding-left: 24px; padding-right: 24px; }
+  .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-grid > * { min-width: 0; }
+  .welcome-row, .page-title-row { flex-wrap: wrap; }
+  .profile-layout, .exam-layout { grid-template-columns: minmax(0, 1fr); }
+  .upload-layout { grid-template-columns: minmax(0, 1fr); }
+  .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .week-grid { grid-template-columns: repeat(5, minmax(125px, 1fr)); }
+  .course-row { min-width: 0; }
+  .upcoming-item { grid-template-columns: auto minmax(0, 1fr) minmax(100px, auto); }
+  .upcoming-venue { grid-column: 2 / -1; text-align: left; }
+}
+
+@media (max-width: 760px) {
+  .sidebar { width: min( min(86vw, 320px), 320px); max-width: 86vw; }
+  .main-area { width: 100%; min-width: 0; }
+  .app-header { position: sticky; top: 0; z-index: 10; gap: 8px; }
+  .app-header > div:first-of-type { min-width: 0; flex: 1; }
+  .app-header h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-tools { flex: 0 0 auto; gap: 5px; }
+  .page-content { width: 100%; padding: 20px 14px 88px; }
+  .welcome-row, .page-title-row { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .welcome-row > *, .page-title-row > * { min-width: 0; }
+  .title-actions, .timetable-actions, .editor-actions { display: flex; flex-wrap: wrap; width: 100%; }
+  .title-actions button, .timetable-actions button, .editor-actions button { flex: 1 1 auto; }
+  .dashboard-grid, .selection-grid, .settings-grid, .detail-grid,
+  .profile-layout, .exam-layout, .upload-layout, .notification-examples {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .dashboard-grid > *, .settings-grid > *, .profile-layout > *,
+  .exam-layout > *, .upload-layout > * { min-width: 0; width: 100%; }
+  .hero-card, .dashboard-card, .settings-card, .upload-card { max-width: 100%; }
+  .hero-card { overflow: hidden; }
+  .hero-course { min-width: 0; flex-wrap: wrap; }
+  .hero-course > div:last-child { min-width: 0; flex: 1 1 180px; }
+  .hero-course h3, .course-name strong { overflow-wrap: anywhere; }
+  .meta { align-items: flex-start; }
+  .quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .quick-actions > * { min-width: 0; }
+  .course-row { min-width: 0; }
+  .course-name { min-width: 0; flex: 1; }
+  .course-name strong { display: block; font-size: 12px; line-height: 1.35; }
+  .course-name span { display: block; overflow-wrap: anywhere; }
+  .unit-pill { display: inline-flex; flex: 0 0 auto; }
+  .course-abbr { display: grid; flex: 0 0 42px; }
+  .week-grid { grid-template-columns: repeat(5, minmax(150px, 1fr)); }
+  .week-grid, .calendar-grid { min-width: 0; }
+  .schedule-list-row { min-width: 0; flex-wrap: wrap; }
+  .list-venue { display: block; }
+  .list-time { flex: 0 0 72px; }
+  .upload-card { min-height: 0; padding: 28px 16px; }
+  .upload-tips { display: block; }
+  .file-input { min-width: 0; font-size: 14px; }
+  .table-scroll { margin-inline: 0; }
+  .extracted-table { min-width: 700px; }
+  .editor-table { min-width: 900px; }
+  .editor-source-text { min-height: 125px; }
+  .exam-row { min-width: 0; flex-wrap: wrap; }
+  .exam-details { min-width: 0; flex: 1 1 180px; }
+  .exam-details div { flex-direction: row; flex-wrap: wrap; }
+  .exam-calendar { max-width: 100%; }
+  .form-grid, .field-row { grid-template-columns: minmax(0, 1fr) !important; }
+  .form-grid > *, .field-row > * { min-width: 0; width: 100%; }
+  .auth-form-panel { width: 100%; min-width: 0; }
+  .auth-form { width: 100%; max-width: 440px; }
+  .setup-main { width: 100%; }
+  .bottom-nav { min-height: calc(62px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
+  .bottom-nav button { min-width: 0; padding: 5px 2px; font-size: 9px; }
+}
+
+@media (max-width: 480px) {
+  .page-content { padding: 17px 11px 90px; }
+  .app-header { padding-inline: 11px; }
+  .welcome-row h2, .page-title-row h2 { font-size: clamp(20px, 6vw, 25px); }
+  .hero-card { padding: 18px 14px; }
+  .hero-actions { display: grid; grid-template-columns: 1fr; }
+  .hero-actions button { width: 100%; }
+  .quick-actions { grid-template-columns: 1fr 1fr; }
+  .course-row { gap: 7px; padding: 9px 7px; }
+  .course-abbr { display: none; }
+  .course-name strong { font-size: 11px; }
+  .unit-pill { display: none; }
+  .select-state { min-width: 42px; padding-inline: 6px; }
+  .upcoming-item { grid-template-columns: auto minmax(0, 1fr); }
+  .upcoming-item > svg { display: none; }
+  .upcoming-venue { grid-column: 2; }
+  .page-title-row .secondary { font-size: 12px; padding: 9px 11px; }
+  .page-title-row .secondary svg { display: none; }
+  .timetable-actions button, .editor-actions button { flex: 1 1 100%; }
+  .bottom-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .bottom-nav button { font-size: 8px; }
+  .auth-form-panel { padding: 25px 17px; }
+  .mobile-auth-brand { margin-bottom: 35px; }
+  .setup-header { padding-inline: 14px; }
+  .setup-main { padding: 28px 14px 85px; }
+  .upload-card { padding: 23px 13px; }
+}
+
+/* Respect device safe areas and prevent fixed actions covering content. */
+@supports (padding: max(0px)) {
+  .main-area { padding-bottom: max(66px, env(safe-area-inset-bottom)); }
+  .course-footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+
+/* Center the complete authentication form and keep its brand inside it on phones. */
+@media (max-width: 760px) {
+  .auth-form-panel {
+    min-height: 100vh;
+    min-height: 100svh;
+    width: 100%;
+    padding: 32px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .auth-form {
+    width: 100%;
+    max-width: 420px;
+    margin: auto;
+  }
+  .auth-form .mobile-auth-brand {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin: 0 auto 38px;
+  }
+  .auth-form .mobile-auth-brand .logo-wrap {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-form-panel { padding: 26px 18px; }
+  .auth-form .mobile-auth-brand { margin-bottom: 32px; }
+  .auth-form h2 { font-size: clamp(25px, 7vw, 29px); }
+}
+
+/* On short phone screens, allow natural scrolling instead of clipping the form. */
+@media (max-width: 760px) and (max-height: 700px) {
+  .auth-form-panel { align-items: flex-start; }
+  .auth-form { margin-block: 18px; }
+}
+
+
+/* Academic Planner header branding and bottom-aligned timetable controls */
+.app-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.app-header-logo {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+}
+.app-header-brand > div { min-width: 0; }
+.app-header-tagline {
+  display: block;
+  margin-top: 2px;
+  color: #829087;
+  font-size: 9px;
+  line-height: 1.2;
+  letter-spacing: .025em;
+}
+.timetable-management-actions {
+  justify-content: flex-start;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line, #e4e8e4);
+}
+@media (max-width: 760px) {
+  .app-header-brand { gap: 8px; }
+  .app-header-logo { width: 32px; height: 32px; flex-basis: 32px; }
+  .app-header-tagline { display: none; }
+  .timetable-management-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 9px;
+    margin-top: 24px;
+    padding-top: 16px;
+  }
+  .timetable-management-actions button { width: 100%; justify-content: center; }
 }
