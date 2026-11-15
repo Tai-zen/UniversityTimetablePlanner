@@ -10,6 +10,7 @@ RUN apt-get update \
         libonig-dev \
     && docker-php-ext-install -j"$(nproc)" curl dom mbstring pdo_pgsql \
     && a2enmod rewrite headers \
+    && sed -i 's/Listen 80/Listen 10000/' /etc/apache2/ports.conf \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -19,4 +20,4 @@ COPY . /var/www/html
 
 RUN chown -R www-data:www-data /var/www/html
 
-EXPOSE 80
+EXPOSE 10000
