@@ -394,15 +394,8 @@ function AuthScreen({
         </div>
         <div className="visual-copy">
           <div className="float-card">
-            <span className="float-icon">
-              <Icon name="calendar" size={20} />
-            </span>
-            <div>
-              <small>NEXT CLASS</small>
-              <strong>Artificial Intelligence</strong>
-              <span>9:00 AM · LT 2</span>
-            </div>
-            <b>12m</b>
+            <span className="float-icon"><Icon name="calendar" size={20} /></span>
+            <div><small>STUDENT COMPANION</small><strong>Your academic life, organized</strong><span>Courses · Timetables · Reminders</span></div>
           </div>
           <h1>
             Your semester,
@@ -571,13 +564,13 @@ function PasswordResetScreen({ onComplete }: { onComplete: () => void }) {
   );
 }
 
-function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => void; userId: string; onSignOut: () => void }) {
-  const [department, setDepartment] = useState("Computer Science");
-  const [faculty, setFaculty] = useState(findFaculty("Computer Science"));
+function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: (v: View) => void; userId: string; onSignOut: () => void; onProfileSaved: (profile: StudentAcademicProfile) => void }) {
+  const [department, setDepartment] = useState("");
+  const [faculty, setFaculty] = useState("");
   const [programmes, setProgrammes] = useState<PortalOption[]>([]);
   const [programmeName, setProgrammeName] = useState("");
   const [programme, setProgramme] = useState("");
-  const [level, setLevel] = useState("300");
+  const [level, setLevel] = useState("");
   const [semester, setSemester] = useState("FIRST SEMESTER");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -608,16 +601,6 @@ function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => voi
         );
         setLevel(saved.level);
         setSemester(saved.semester);
-      } else {
-        const defaultProgramme = optionsResult.programmes.find((item) =>
-          normalizeAcademicName(item.label).includes("computer science")
-        );
-        setProgramme(defaultProgramme?.value || "");
-        setProgrammeName(
-          allAcademicProgrammes.find((item) =>
-            normalizeAcademicName(defaultProgramme?.label || "").includes(normalizeAcademicName(item))
-          ) || ""
-        );
       }
     }).catch((err: Error) => {
       if (active) setError(err.message || "Unable to load your academic profile.");
@@ -694,6 +677,7 @@ function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => voi
         semester,
       }, { onConflict: "user_id" });
       if (saveError) throw saveError;
+      onProfileSaved({ faculty, department: department.trim(), programme, programme_label: selectedProgramme.label, level, semester });
       setView("courses");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save your academic profile.");
@@ -1236,7 +1220,7 @@ export default function App() {
     void supabase.from("student_profiles").select("user_id").eq("user_id", session.user.id).maybeSingle()
       .then(({ data, error }) => setView(!error && data ? "home" : "setup"));
   }} />;
-  if (view === "setup") return <SetupScreen setView={setView} userId={session.user.id} onSignOut={signOut} />;
+  if (view === "setup") return <SetupScreen setView={setView} userId={session.user.id} onSignOut={signOut} onProfileSaved={setAcademicProfile} />;
 
   return (
     <div className="app-shell">
