@@ -1,0 +1,10 @@
+{
+  "description": "Helps Redeemer’s University students manage course selections, organize class and exam timetables, and receive timely reminders in one place.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
