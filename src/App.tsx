@@ -116,7 +116,9 @@ type IconName =
   | "menu"
   | "close"
   | "grid"
-  | "list";
+  | "list"
+  | "eye"
+  | "eye-off";
 
 const paths: Record<IconName, React.ReactNode> = {
   home: (
@@ -231,6 +233,18 @@ const paths: Record<IconName, React.ReactNode> = {
       <circle cx="4" cy="18" r="1" />
     </>
   ),
+  eye: (
+    <>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  "eye-off": (
+    <>
+      <path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+      <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.1 0 2.1-.2 3-.6" />
+    </>
+  ),
 };
 
 function Icon({
@@ -293,6 +307,8 @@ function AuthScreen({
 }) {
   const [submitted, setSubmitted] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [fields, setFields] = useState({ name: "", email: "", password: "", confirm: "" });
   const update = (key: keyof typeof fields, value: string) =>
     setFields({ ...fields, [key]: value });
@@ -453,13 +469,18 @@ function AuthScreen({
           </label>
           <label className={`field ${submitted && fields.password.length < 6 ? "invalid" : ""}`}>
             <span>Password</span>
-            <input
-              value={fields.password}
-              onChange={(e) => update("password", e.target.value)}
-              placeholder="At least 6 characters"
-              type="password"
-              autoComplete={mode === "register" ? "new-password" : "current-password"}
-            />
+            <div className="password-input-wrap">
+              <input
+                value={fields.password}
+                onChange={(e) => update("password", e.target.value)}
+                placeholder="At least 6 characters"
+                type={showPassword ? "text" : "password"}
+                autoComplete={mode === "register" ? "new-password" : "current-password"}
+              />
+              <button type="button" className="password-visibility-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>
+                <Icon name={showPassword ? "eye-off" : "eye"} size={18} />
+              </button>
+            </div>
             {submitted && fields.password.length < 6 && (
               <small>Password must be at least 6 characters.</small>
             )}
@@ -469,13 +490,18 @@ function AuthScreen({
               className={`field ${submitted && fields.password !== fields.confirm ? "invalid" : ""}`}
             >
               <span>Confirm password</span>
-              <input
-                value={fields.confirm}
-                onChange={(e) => update("confirm", e.target.value)}
-                placeholder="Enter password again"
-                type="password"
-                autoComplete="new-password"
-              />
+              <div className="password-input-wrap">
+                <input
+                  value={fields.confirm}
+                  onChange={(e) => update("confirm", e.target.value)}
+                  placeholder="Enter password again"
+                  type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                />
+                <button type="button" className="password-visibility-toggle" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"} aria-pressed={showConfirmPassword}>
+                  <Icon name={showConfirmPassword ? "eye-off" : "eye"} size={18} />
+                </button>
+              </div>
               {submitted && fields.password !== fields.confirm && (
                 <small>Passwords do not match.</small>
               )}
@@ -508,6 +534,8 @@ function AuthScreen({
 function PasswordResetScreen({ onComplete }: { onComplete: () => void }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -553,8 +581,24 @@ function PasswordResetScreen({ onComplete }: { onComplete: () => void }) {
           <div className="eyebrow">PASSWORD RECOVERY</div>
           <h2>Choose a new password</h2>
           <p className="form-lead">Use at least 6 characters.</p>
-          <label className="field"><span>New password</span><input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-          <label className="field"><span>Confirm new password</span><input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+          <label className="field">
+            <span>New password</span>
+            <div className="password-input-wrap">
+              <input type={showPassword ? "text" : "password"} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" className="password-visibility-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>
+                <Icon name={showPassword ? "eye-off" : "eye"} size={18} />
+              </button>
+            </div>
+          </label>
+          <label className="field">
+            <span>Confirm new password</span>
+            <div className="password-input-wrap">
+              <input type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+              <button type="button" className="password-visibility-toggle" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"} aria-pressed={showConfirmPassword}>
+                <Icon name={showConfirmPassword ? "eye-off" : "eye"} size={18} />
+              </button>
+            </div>
+          </label>
           {error && <p className="auth-feedback error" role="alert">{error}</p>}
           {message && <p className="auth-feedback success" role="status">{message}</p>}
           <button className="primary wide" type="submit" disabled={busy}>{busy ? "Updating…" : "Update password"} <Icon name="arrow" size={18} /></button>
