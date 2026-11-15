@@ -3106,3 +3106,40 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
   }
   .timetable-management-actions button { width: 100%; justify-content: center; }
 }
+
+
+/* Password visibility controls */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.password-input-wrap input {
+  width: 100%;
+  padding-right: 48px;
+}
+.password-visibility-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: #718078;
+  background: transparent;
+  cursor: pointer;
+}
+.password-visibility-toggle:hover {
+  color: var(--green, #174b37);
+  background: #edf3ef;
+}
+.password-visibility-toggle:focus-visible {
+  outline: 2px solid var(--green-2, #28734e);
+  outline-offset: 2px;
+}
