@@ -91,7 +91,10 @@ try {
     respond(400, ['error' => $error->getMessage()]);
 } catch (Throwable $error) {
     error_log('Curriculum API error: ' . $error->getMessage());
-    respond($error->getCode() === 502 ? 502 : 500, ['error' => $error->getMessage()]);
+    if ($error->getCode() === 502) {
+        respond(502, ['error' => $error->getMessage()]);
+    }
+    respond(500, ['error' => 'An unexpected API error occurred. Check the server logs for details.']);
 }
 
 function requireAdminKey(): void
