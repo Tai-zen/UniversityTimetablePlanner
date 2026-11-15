@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "./lib/supabase";
 
 type View =
   | "register"
@@ -285,14 +287,39 @@ function AuthScreen({
   const [fields, setFields] = useState({ name: "", email: "", password: "", confirm: "" });
   const update = (key: keyof typeof fields, value: string) =>
     setFields({ ...fields, [key]: value });
-  const submit = (e: React.FormEvent) => {
+  const [authError, setAuthError] = useState("");
+  const [authMessage, setAuthMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    const valid =
-      fields.email.trim() &&
-      fields.password.length >= 6 &&
-      (mode === "signin" || (fields.name.trim() && fields.password === fields.confirm));
-    if (valid) setView(mode === "register" ? "setup" : "home");
+    setAuthError("");
+    setAuthMessage("");
+    if (!fields.email.trim() || fields.password.length < 6) return;
+    if (mode === "register" && (!fields.name.trim() || fields.password !== fields.confirm)) return;
+    setBusy(true);
+    try {
+      if (mode === "register") {
+        const { data, error } = await supabase.auth.signUp({
+          email: fields.email.trim(),
+          password: fields.password,
+          options: { data: { full_name: fields.name.trim() } },
+        });
+        if (error) throw error;
+        if (data.session) setView("setup");
+        else setAuthMessage("Account created. Check your email for the confirmation link, then sign in.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: fields.email.trim(),
+          password: fields.password,
+        });
+        if (error) throw error;
+      }
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Authentication failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (showRecovery)
@@ -327,7 +354,7 @@ function AuthScreen({
             <p className="form-lead">Enter the email connected to your student account.</p>
             <label className="field">
               <span>Email address</span>
-              <input placeholder="you@run.edu.ng" type="email" />
+              <input value={fields.email} onChange={(e) => update("email", e.target.value)} placeholder="you@run.edu.ng" type="email" />
             </label>
             <button className="primary wide" onClick={() => setShowRecovery(false)}>
               Send recovery link <Icon name="arrow" size={18} />
@@ -401,7 +428,7 @@ function AuthScreen({
             </label>
           )}
           <label className={`field ${submitted && !fields.email ? "invalid" : ""}`}>
-            <span>Email or student ID</span>
+            <span>Email address</span>
             <input
               value={fields.email}
               onChange={(e) => update("email", e.target.value)}
@@ -466,7 +493,7 @@ function AuthScreen({
   );
 }
 
-function SetupScreen({ setView }: { setView: (v: View) => void }) {
+function SetupScreen({ setView, userId }: { setView: (v: View) => void; userId: string }) {
   const [step, setStep] = useState(1);
   const [department, setDepartment] = useState("Computer Science");
   const [programmes, setProgrammes] = useState<PortalOption[]>([]);
@@ -505,7 +532,7 @@ function SetupScreen({ setView }: { setView: (v: View) => void }) {
   const chosen = programmes.find((item) => item.value === programme);
   const continueToCourses = () => {
     if (!programme || !level) { setError("Select a programme and level first."); return; }
-    localStorage.setItem("run-academic-profile", JSON.stringify({department, programme, programmeLabel: chosen?.label || programme, level, semester}));
+    localStorage.setItem(`run-academic-profile:${userId}`, JSON.stringify({department, programme, programmeLabel: chosen?.label || programme, level, semester}));
     setView("courses");
   };
   return (
@@ -1338,7 +1365,7 @@ function Notifications() {
   );
 }
 
-function Profile({ setView }: { setView: (v: View) => void }) {
+function Profile({ setView, onSignOut }: { setView: (v: View) => void; onSignOut: () => void }) {
   return (
     <div className="page-content profile-page">
       <div className="page-title-row">
@@ -1404,7 +1431,7 @@ function Profile({ setView }: { setView: (v: View) => void }) {
             </span>
             <Icon name="chevron" />
           </button>
-          <button className="danger" onClick={() => setView("register")}>
+          <button className="danger" onClick={onSignOut}>
             <Icon name="logout" />
             <span>
               <strong>Sign out</strong>
@@ -1418,23 +1445,49 @@ function Profile({ setView }: { setView: (v: View) => void }) {
 }
 
 export default function App() {
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>("signin");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    const applySession = (nextSession: Session | null) => {
+      if (!alive) return;
+      setSession(nextSession);
+      if (!nextSession) {
+        setView("signin");
+      } else {
+        const savedProfile = localStorage.getItem(`run-academic-profile:${nextSession.user.id}`);
+        setView(savedProfile ? "home" : "setup");
+      }
+      setAuthLoading(false);
+    };
+    supabase.auth.getSession().then(({ data }) => applySession(data.session));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      applySession(nextSession);
+    });
+    return () => { alive = false; subscription.unsubscribe(); };
+  }, []);
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    setView("signin");
+  };
   const title = useMemo(
     () => navItems.find((n) => n.id === view)?.label || "Student Companion",
     [view],
   );
-  if (view === "register" || view === "signin") return <AuthScreen mode={view} setView={setView} />;
-  if (view === "setup") return <SetupScreen setView={setView} />;
+
+  if (authLoading) return <div className="auth-loading">Checking your secure session…</div>;
+  if (!session) return <AuthScreen mode={view === "register" ? "register" : "signin"} setView={setView} />;
+  if (view === "setup") return <SetupScreen setView={setView} userId={session.user.id} />;
+
   return (
     <div className="app-shell">
-      <Sidebar view={view} setView={setView} open={menuOpen} setOpen={setMenuOpen} />
+      <Sidebar view={view} setView={setView} onSignOut={signOut} open={menuOpen} setOpen={setMenuOpen} />
       {menuOpen && (
-        <button
-          className="menu-overlay"
-          onClick={() => setMenuOpen(false)}
-          aria-label="Close menu"
-        />
+        <button className="menu-overlay" onClick={() => setMenuOpen(false)} aria-label="Close menu" />
       )}
       <main className="main-area">
         <AppHeader title={title} onMenu={() => setMenuOpen(true)} />
@@ -1443,15 +1496,11 @@ export default function App() {
         {view === "class" && <ClassTimetable />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
-        {view === "profile" && <Profile setView={setView} />}
+        {view === "profile" && <Profile setView={setView} onSignOut={signOut} />}
       </main>
       <nav className="bottom-nav">
         {navItems.slice(0, 5).map((item) => (
-          <button
-            key={item.id}
-            className={view === item.id ? "active" : ""}
-            onClick={() => setView(item.id)}
-          >
+          <button key={item.id} className={view === item.id ? "active" : ""} onClick={() => setView(item.id)}>
             <Icon name={item.icon} size={20} />
             <span>{item.label.replace(" Timetable", "")}</span>
           </button>
