@@ -11,7 +11,7 @@ This API uses PHP 8.3, PDO_PGSQL, cURL and DOM to retrieve curriculum data from 
 
 ## Supabase database
 
-The migration is in `api/database/migrations/001_create_curriculum_tables.sql`. It creates `portal_options`, `curricula` and `request_logs`, enables RLS, and removes direct grants for browser roles. It has been applied to the connected Supabase project. For another environment, run this SQL in the Supabase SQL Editor.
+The migrations are in `api/database/migrations/`. Migration `001_create_curriculum_tables.sql` creates the portal options, curriculum cache and request log tables. Migration `002_create_student_profiles.sql` creates one academic profile per authenticated user with row-level security. Both have been applied to the connected Supabase project. For another environment, run both SQL files in order in the Supabase SQL Editor.
 
 The PHP API uses a private PostgreSQL connection. Do not put database passwords or administrative secrets in React code or any `VITE_*` variable.
 
@@ -64,8 +64,8 @@ The Blueprint selects Render's Free instance. Free web services can spin down af
 - `POST /api/curriculum/refresh-options` (admin; send `x-admin-key`)
 - `GET /api/curriculum/logs` (admin; send `x-admin-key`)
 
-Curricula are cached for 7 days by default; programme options are cached for 24 hours. A failed portal refresh preserves the last successful record and returns it with `stale: true`. Programme and level selections are validated against the options read from the university portal, not a hard-coded course list.
+Curricula are cached for 7 days by default; programme options are cached for 24 hours. A failed portal refresh preserves the last successful record and returns it with `stale: true`. Programme selections are validated against the options read from the university portal. Levels are restricted to exactly `100`, `200`, `300`, `400`, `500` or `600`.
 
 ## Scope
 
-This migration covers the live curriculum API and its Supabase cache. The existing frontend's sign-in, class timetable and exam timetable screens still contain prototype/demo behavior; this backend migration does not silently present those features as production authentication or saved timetable functionality.
+This migration covers the live curriculum API and its Supabase cache. Supabase Auth protects student access. Academic profiles are stored in `public.student_profiles`, with RLS policies ensuring each authenticated student can only read or modify their own profile. The class and exam timetable screens may still contain prototype/demo content.
