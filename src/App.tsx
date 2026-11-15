@@ -585,14 +585,14 @@ function Courses({ setView }: { setView: (v: View) => void }) {
   const [error, setError] = useState("");
   const [profile, setProfile] = useState<{ programme: string; programmeLabel: string; level: string; semester: string } | null>(null);
 
-  const loadCurriculum = async (force = false) => {
+  const loadCurriculum = async () => {
     try {
       setLoading(true); setError("");
       const saved = localStorage.getItem("run-academic-profile");
       if (!saved) throw new Error("Your academic profile is missing. Please complete setup first.");
       const details = JSON.parse(saved);
       setProfile(details);
-      const data = await curriculumRequest<CurriculumResponse>(force ? "/refresh" : "", {
+      const data = await curriculumRequest<CurriculumResponse>("", {
         method: "POST", body: JSON.stringify({ programme: details.programme, level: details.level }),
       });
       setCurriculum(data);
@@ -614,7 +614,7 @@ function Courses({ setView }: { setView: (v: View) => void }) {
   return (
     <div className="page-content courses-page">
       <div className="page-title-row"><div><p className="eyebrow">REDEEMER’S UNIVERSITY · {profile?.semester || "CURRICULUM"}</p><h2>Choose your courses</h2><p>{profile?.programmeLabel || "Programme"} · {profile?.level || ""} Level</p></div><button className="secondary" onClick={() => setView("setup")}><Icon name="edit" size={16} /> Edit profile</button></div>
-      <div className="import-status"><span><Icon name={curriculum?.stale ? "clock" : "check"} /></span><div><strong>{loading ? "Retrieving curriculum…" : error ? "Curriculum unavailable" : curriculum?.stale ? "Showing saved curriculum" : "Curriculum retrieved successfully"}</strong><p>{loading ? "Contacting the Redeemer’s University portal." : error || curriculum?.warning || (curriculum ? `Last synced ${new Date(curriculum.updatedAt).toLocaleString()} · Source: ${curriculum.source}` : "No curriculum loaded.")}</p></div><button disabled={loading} onClick={() => void loadCurriculum(true)}>Refresh</button></div>
+      <div className="import-status"><span><Icon name={curriculum?.stale ? "clock" : "check"} /></span><div><strong>{loading ? "Retrieving curriculum…" : error ? "Curriculum unavailable" : curriculum?.stale ? "Showing saved curriculum" : "Curriculum retrieved successfully"}</strong><p>{loading ? "Contacting the Redeemer’s University portal." : error || curriculum?.warning || (curriculum ? `Last synced ${new Date(curriculum.updatedAt).toLocaleString()} · Source: ${curriculum.source}` : "No curriculum loaded.")}</p></div><button disabled={loading} onClick={() => void loadCurriculum()}>Reload</button></div>
       {error && <p role="alert">{error}</p>}
       {loading ? <section className="course-section"><p>Loading course list from the university portal…</p></section> : !error && !semesterCourses.length ? <section className="course-section"><p>No courses were returned for this semester and level. Try refreshing or check the academic profile.</p></section> : (
         <>
