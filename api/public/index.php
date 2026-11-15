@@ -126,14 +126,42 @@ try {
         }
 
         $extracted = (new TimetableDocumentExtractor())->extract($_FILES['file']);
+
+        // Only keep rows for courses on this student's saved semester selection.
+        $selectedCodes = $timetableRepository->getSelectedCourseCodes((string) $authenticatedUserId);
+        if (!$selectedCodes) {
+            respond(400, ['error' => 'No saved courses were found for your current semester. Save your course selection before uploading a timetable.']);
+        }
+
+        $selectedLookup = array_fill_keys($selectedCodes, true);
+        $matchedEntries = array_values(array_filter(
+            $extracted['entries'],
+            static function (array $entry) use ($selectedLookup): bool {
+                $normalized = strtoupper((string) preg_replace('/[^A-Z0-9]/i', '', (string) ($entry['code'] ?? '')));
+                return $normalized !== '' && isset($selectedLookup[$normalized]);
+            }
+        ));
+
+        if (!$matchedEntries) {
+            respond(400, [
+                'error' => 'No courses in this document match the courses saved in your current semester. Check your course selection or upload the correct timetable.'
+            ]);
+        }
+
         $saved = $timetableRepository->save(
             (string) $authenticatedUserId,
             $type,
             $extracted['fileName'],
             $extracted['extractedText'],
-            $extracted['entries']
+            $matchedEntries
         );
-        respond(200, ['import' => $saved, 'message' => 'The timetable was extracted and saved to your account.']);
+        $ignored = count($extracted['entries']) - count($matchedEntries);
+        respond(200, [
+            'import' => $saved,
+            'message' => 'Only your saved courses were extracted and saved to your account.',
+            'matchedCourses' => count($matchedEntries),
+            'ignoredRows' => $ignored,
+        ]);
     }
 
     respond(404, ['error' => 'API route not found.']);
