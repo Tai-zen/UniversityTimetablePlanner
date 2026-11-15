@@ -260,7 +260,7 @@ function Icon({
   );
 }
 
-const navItems:const navItems: { id: View; label: string; icon: IconName }[] = [
+const navItems: { id: View; label: string; icon: IconName }[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "courses", label: "My Courses", icon: "book" },
   { id: "class", label: "Class Timetable", icon: "calendar" },
