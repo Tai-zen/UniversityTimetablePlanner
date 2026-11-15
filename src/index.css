@@ -2860,3 +2860,39 @@ button {
   .upcoming-venue { grid-column: 2; text-align: left; }
   .upcoming-item > svg { grid-column: 3; grid-row: 1; }
 }
+
+
+/* Manual timetable correction editor */
+.timetable-editor { margin-top: 1.25rem; }
+.editor-source-label { display: block; margin: 1rem 0 .45rem; font-size: .82rem; font-weight: 700; }
+.editor-source-text {
+  display: block;
+  width: 100%;
+  min-height: 150px;
+  padding: .85rem;
+  border: 1px solid var(--border, #d8ded8);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.editor-table-wrap { overflow-x: auto; margin-top: 1rem; }
+.editor-table { min-width: 920px; }
+.editor-table input {
+  width: 100%;
+  min-width: 85px;
+  padding: .5rem .55rem;
+  border: 1px solid var(--border, #d8ded8);
+  border-radius: 7px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: .82rem;
+}
+.editor-table td:first-child input { min-width: 105px; font-weight: 700; }
+.editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
+.editor-actions > span { flex: 1; }
+.text-button { border: 0; background: transparent; cursor: pointer; font: inherit; font-size: .78rem; }
+.text-button.danger { color: #c0392b; }
