@@ -802,7 +802,7 @@ function AppHeader({ title, onMenu, initials }: { title: string; onMenu: () => v
           <path d="M11 10h11.5a6.5 6.5 0 0 1 0 13H16v7h-5V10Z" fill="none" stroke="#d9ef9a" strokeWidth="2.8" strokeLinejoin="round" />
           <path d="M21 25h8M25 21v8" stroke="#d9ef9a" strokeWidth="2.4" strokeLinecap="round" />
         </svg>
-        <div><small>REDEEMER’S UNIVERSITY</small><h1>{title}</h1><span className="app-header-tagline">Courses · Classes · Exams</span></div>
+        <div><small>{title.toUpperCase()} · REDEEMER’S UNIVERSITY</small><h1>Academic Planner</h1><span className="app-header-tagline">Courses · Class &amp; Exam Timetables</span></div>
       </div>
       <div className="header-tools">
         <button className="icon-button"><Icon name="search" /></button>
