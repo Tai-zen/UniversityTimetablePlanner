@@ -5,6 +5,65 @@ final class TimetableImportRepository
 {
     public function __construct(private PDO $db) {}
 
+    /**
+     * Return the signed-in student's active semester courses:
+     * compulsory courses from the cached curriculum plus saved elective choices.
+     */
+    public function getSelectedCourseCodes(string $userId): array
+    {
+        $statement = $this->db->prepare(
+            'SELECT sp.programme, sp.level, sp.semester,
+                    COALESCE(scs.selected_electives, ARRAY[]::text[]) AS selected_electives,
+                    c.data AS curriculum_data
+             FROM student_profiles sp
+             LEFT JOIN student_course_selections scs
+               ON scs.user_id = sp.user_id
+              AND scs.programme = sp.programme
+              AND scs.level = sp.level
+              AND scs.semester = sp.semester
+             LEFT JOIN curricula c
+               ON c.programme = sp.programme
+              AND c.level = sp.level
+             WHERE sp.user_id = :user_id'
+        );
+        $statement->execute(['user_id' => $userId]);
+        $profile = $statement->fetch();
+        if (!$profile) {
+            throw new InvalidArgumentException('Complete your academic profile before uploading a timetable.');
+        }
+
+        $curriculum = is_array($profile['curriculum_data'])
+            ? $profile['curriculum_data']
+            : json_decode((string) $profile['curriculum_data'], true);
+        $courses = is_array($curriculum['courses'] ?? null) ? $curriculum['courses'] : [];
+        $semester = strtoupper((string) $profile['semester']);
+        $selectedElectives = is_array($profile['selected_electives'])
+            ? $profile['selected_electives']
+            : (json_decode((string) $profile['selected_electives'], true) ?: []);
+
+        $codes = [];
+        foreach ($courses as $course) {
+            if (!is_array($course)) continue;
+            $courseSemester = strtoupper((string) ($course['semester'] ?? ''));
+            if (!str_contains($courseSemester, $semester)) continue;
+
+            $category = strtoupper((string) ($course['category'] ?? ''));
+            $code = $this->normalizeCourseCode((string) ($course['code'] ?? ''));
+            if ($code === '') continue;
+
+            if ($category === 'COMPULSORY' || ($category === 'ELECTIVE' && in_array((string) ($course['code'] ?? ''), $selectedElectives, true))) {
+                $codes[$code] = true;
+            }
+        }
+
+        return array_keys($codes);
+    }
+
+    private function normalizeCourseCode(string $code): string
+    {
+        return strtoupper((string) preg_replace('/[^A-Z0-9]/i', '', $code));
+    }
+
     public function getLatest(string $userId, string $type): ?array
     {
         $statement = $this->db->prepare(
