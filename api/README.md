@@ -1,50 +1,59 @@
 # Core PHP curriculum API
 
-This API replaces the previous Node/Express + SQLite service. It uses PHP 8.2+, PDO_PGSQL, cURL and DOM to retrieve curriculum data from the Redeemer's University portal and store the cache in Supabase PostgreSQL.
+This API uses PHP 8.3, PDO_PGSQL, cURL and DOM to retrieve curriculum data from the Redeemer's University portal and store the cache in Supabase PostgreSQL.
 
 ## Requirements
 
-- PHP 8.2 or newer
+- PHP 8.3 or newer
 - PHP extensions: `curl`, `dom`, `pdo_pgsql`, `mbstring`
 - A Supabase project and its PostgreSQL connection credentials
-- Node.js and pnpm are still used only for the React/Vite frontend
+- Node.js and pnpm are used only for the React/Vite frontend
 
-## 1. Create the Supabase tables
+## Supabase database
 
-Run the SQL in `api/database/migrations/001_create_curriculum_tables.sql` in the Supabase SQL Editor, or apply it through your database migration workflow.
+The migration is in `api/database/migrations/001_create_curriculum_tables.sql`. It creates `portal_options`, `curricula` and `request_logs`, enables RLS, and removes direct grants for browser roles. It has been applied to the connected Supabase project. For another environment, run this SQL in the Supabase SQL Editor.
 
-The migration creates `portal_options`, `curricula` and `request_logs`. It enables RLS and removes direct grants for the browser's `anon` and `authenticated` roles. The PHP service connects from the server using a private PostgreSQL login.
+The PHP API uses a private PostgreSQL connection. Do not put database passwords or administrative secrets in React code or any `VITE_*` variable.
 
-## 2. Configure the PHP API
+## Local development
 
-Copy the root `.env.example` to `.env` and fill in the database connection values from the Supabase dashboard's **Connect** panel.
+Copy the root `.env.example` to `.env` and fill in the Supabase database connection values from Supabase **Connect**. Use the Session Pooler connection values if your host is IPv4-only, and keep SSL enabled.
 
-Use the Session pooler connection values if your PHP host is IPv4-only. A direct database connection is suitable when the host supports the project's network requirements. Keep SSL enabled with `SUPABASE_DB_SSLMODE=require`.
-
-Never put database passwords, an API secret key, or `ADMIN_API_KEY` in a `VITE_*` variable or in frontend code.
-
-## 3. Run locally
-
-From the repository root, start the PHP API:
+From the repository root, start the API:
 
 ```bash
 php -S 127.0.0.1:5000 -t api/public api/public/index.php
 ```
 
-In a second terminal, start the frontend:
+In a second terminal:
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-Vite proxies `/api` requests to the local PHP server on port 5000.
+Vite proxies `/api` requests to `http://localhost:5000` during local development.
 
-## Deployment
+## Deploy the API to Render
 
-Deploy the React frontend to Vercel as before. Deploy `api/public` as the document root of a PHP 8.2+ host, with the required PHP extensions enabled. Set the PHP host's environment variables from `.env.example`, and set `VITE_API_URL` in the Vercel frontend build environment to the PHP API's public origin. Set `FRONTEND_ORIGIN` on the PHP host to the exact frontend origin(s), comma-separated.
+The repository includes a Render Blueprint at the root (`render.yaml`) and a Docker image definition at `api/Dockerfile`.
 
-Vercel continues to host the frontend; this repository does not assume that Vercel's static frontend deployment also runs the PHP API.
+1. Push this branch to GitHub.
+2. In Render, choose **New + → Blueprint**.
+3. Connect `Tai-zen/UniversityTimetablePlanner` and select `feature/live-curriculum-retrieval`.
+4. Render reads `render.yaml` and builds the PHP API using Docker.
+5. Supply the requested environment values:
+   - `SUPABASE_DB_HOST`: the Supabase Session Pooler host from **Connect**.
+   - `SUPABASE_DB_USER`: the exact pooler username shown by Supabase.
+   - `SUPABASE_DB_PASSWORD`: the Supabase database password.
+   - `FRONTEND_ORIGIN`: the exact Vercel frontend origin, e.g. `https://your-app.vercel.app`. Add additional origins comma-separated if required.
+6. Wait for the Render service to become **Live**. Its health check is `/api/health`.
+7. Copy the Render service URL, such as `https://university-timetable-planner-api.onrender.com`.
+8. In the Vercel project, add `VITE_API_URL` with that Render URL (no trailing slash), then redeploy the frontend.
+
+Render uses the Dockerfile to install PHP 8.3 and the required extensions. The web server document root is `api/public`. Secrets are entered in Render's environment settings and are not committed to GitHub.
+
+The Blueprint selects Render's Free instance. Free web services can spin down after inactivity and take time to wake; choose a paid instance if you need always-on availability.
 
 ## API endpoints
 
@@ -55,8 +64,8 @@ Vercel continues to host the frontend; this repository does not assume that Verc
 - `POST /api/curriculum/refresh-options` (admin; send `x-admin-key`)
 - `GET /api/curriculum/logs` (admin; send `x-admin-key`)
 
-Cache lifetime defaults to 7 days for curricula and 24 hours for portal options. A failed portal refresh preserves the last successful record and returns it with `stale: true`. Programme and level selections are checked against the options read from the portal, not against a hard-coded course list.
+Curricula are cached for 7 days by default; programme options are cached for 24 hours. A failed portal refresh preserves the last successful record and returns it with `stale: true`. Programme and level selections are validated against the options read from the university portal, not a hard-coded course list.
 
-## Important scope note
+## Scope
 
 This migration covers the live curriculum API and its Supabase cache. The existing frontend's sign-in, class timetable and exam timetable screens still contain prototype/demo behavior; this backend migration does not silently present those features as production authentication or saved timetable functionality.
