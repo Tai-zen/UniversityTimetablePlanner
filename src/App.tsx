@@ -614,6 +614,7 @@ function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => voi
   const [department, setDepartment] = useState("Computer Science");
   const [faculty, setFaculty] = useState(findFaculty("Computer Science"));
   const [programmes, setProgrammes] = useState<PortalOption[]>([]);
+  const [programmeName, setProgrammeName] = useState("");
   const [programme, setProgramme] = useState("");
   const [level, setLevel] = useState("300");
   const [semester, setSemester] = useState("FIRST SEMESTER");
@@ -637,11 +638,25 @@ function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => voi
         setFaculty(saved.faculty);
         setDepartment(saved.department);
         setProgramme(saved.programme);
+        setProgrammeName(
+          allAcademicProgrammes.find((item) =>
+            normalizeAcademicName(item) === normalizeAcademicName(saved.department)
+            || normalizeAcademicName(saved.programme_label).includes(normalizeAcademicName(item))
+            || normalizeAcademicName(item).includes(normalizeAcademicName(saved.programme_label))
+          ) || ""
+        );
         setLevel(saved.level);
         setSemester(saved.semester);
       } else {
-        const defaultProgramme = optionsResult.programmes.find((item) => normalizeAcademicName(item.label).includes("computer science"));
-        setProgramme(defaultProgramme?.value || optionsResult.programmes[0]?.value || "");
+        const defaultProgramme = optionsResult.programmes.find((item) =>
+          normalizeAcademicName(item.label).includes("computer science")
+        );
+        setProgramme(defaultProgramme?.value || "");
+        setProgrammeName(
+          allAcademicProgrammes.find((item) =>
+            normalizeAcademicName(defaultProgramme?.label || "").includes(normalizeAcademicName(item))
+          ) || ""
+        );
       }
     }).catch((err: Error) => {
       if (active) setError(err.message || "Unable to load your academic profile.");
@@ -649,10 +664,22 @@ function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => voi
     return () => { active = false; };
   }, [userId]);
 
-  const allDepartments = Object.values(FACULTY_DICTIONARY).flat();
-  const matchingProgramme = programmes.find((item) =>
-    normalizeAcademicName(item.label) === normalizeAcademicName(department)
-  );
+  const allAcademicProgrammes = Object.values(FACULTY_DICTIONARY).flat();
+  const allDepartments = allAcademicProgrammes;
+  const programmeMatches = allAcademicProgrammes
+    .map((name) => ({
+      name,
+      portalOption: programmes.find((item) => {
+        const portalName = normalizeAcademicName(item.label);
+        const dictionaryName = normalizeAcademicName(name);
+        return portalName === dictionaryName
+          || portalName.includes(dictionaryName)
+          || dictionaryName.includes(portalName);
+      }),
+    }))
+    .filter((item): item is { name: string; portalOption: PortalOption } => Boolean(item.portalOption));
+  const selectedProgramme = programmeMatches.find((item) => item.name === programmeName);
+  const matchingProgramme = selectedProgramme?.portalOption;
   const handleDepartmentChange = (value: string) => {
     setDepartment(value);
     const nextFaculty = findFaculty(value);
@@ -662,7 +689,21 @@ function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => voi
       || normalizeAcademicName(item.label).includes(normalizeAcademicName(value))
       || normalizeAcademicName(value).includes(normalizeAcademicName(item.label))
     );
-    if (match) setProgramme(match.value);
+    if (match) {
+      const dictionaryMatch = allAcademicProgrammes.find((item) =>
+        normalizeAcademicName(match.label).includes(normalizeAcademicName(item))
+        || normalizeAcademicName(item).includes(normalizeAcademicName(match.label))
+      );
+      setProgramme(match.value);
+      setProgrammeName(dictionaryMatch || "");
+    }
+  };
+  const handleProgrammeChange = (value: string) => {
+    setProgrammeName(value);
+    const match = programmeMatches.find((item) =>
+      normalizeAcademicName(item.name) === normalizeAcademicName(value)
+    );
+    setProgramme(match?.portalOption.value || "");
   };
 
   const saveProfile = async () => {
@@ -671,8 +712,8 @@ function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => voi
       setError("Choose a department from the faculty dictionary.");
       return;
     }
-    if (!programmes.some((item) => item.value === programme)) {
-      setError("Choose the matching programme from the university portal list.");
+    if (!selectedProgramme || selectedProgramme.portalOption.value !== programme) {
+      setError("Choose a programme from the academic programme dictionary that matches the university portal.");
       return;
     }
     if (!/^(100|200|300|400|500|600)$/.test(level)) {
@@ -718,12 +759,19 @@ function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => voi
             <input value={faculty} readOnly placeholder="Faculty is detected from your department" />
           </label>
           <label className="field">
-            <span>Programme (from university portal)</span>
-            <select value={programme} onChange={(event) => setProgramme(event.target.value)}>
-              <option value="">Select your programme</option>
-              {programmes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-            </select>
-            {matchingProgramme && <small>Matched from your department.</small>}
+            <span>Programme (type or select)</span>
+            <input
+              list="run-programmes"
+              value={programmeName}
+              onChange={(event) => handleProgrammeChange(event.target.value)}
+              placeholder="Start typing your programme"
+            />
+            <datalist id="run-programmes">
+              {allAcademicProgrammes.map((item) => <option key={item} value={item} />)}
+            </datalist>
+            {matchingProgramme
+              ? <small>Matched to the university portal programme: {matchingProgramme.label}.</small>
+              : <small>Select a programme listed in the academic dictionary.</small>}
           </label>
           <div className="field-row">
             <label className="field">
