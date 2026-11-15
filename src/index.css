@@ -2788,3 +2788,41 @@ button {
     flex: 1;
   }
 }
+
+
+/* Upcoming classes and exams on the dashboard */
+.upcoming-section { margin-top: 1.5rem; }
+.upcoming-list { display: grid; gap: 0.65rem; }
+.upcoming-item {
+  display: grid;
+  grid-template-columns: auto minmax(150px, 1fr) minmax(120px, auto) auto;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem;
+  border: 1px solid var(--border, #e4e7ec);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.upcoming-item:hover { border-color: var(--accent, #d5a34a); }
+.upcoming-kind {
+  padding: 0.35rem 0.55rem;
+  border-radius: 7px;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+.upcoming-kind.exam { color: #7045a6; background: #f1eafd; }
+.upcoming-kind.class { color: #176b55; background: #e6f5ef; }
+.upcoming-main { display: grid; gap: 0.25rem; min-width: 0; }
+.upcoming-main strong { overflow: hidden; text-overflow: ellipsis; }
+.upcoming-main small, .upcoming-venue { color: var(--muted, #667085); font-size: 0.82rem; }
+.upcoming-venue { text-align: right; }
+@media (max-width: 640px) {
+  .upcoming-item { grid-template-columns: auto 1fr auto; gap: 0.65rem; padding: 0.8rem; }
+  .upcoming-venue { grid-column: 2; text-align: left; }
+  .upcoming-item > svg { grid-column: 3; grid-row: 1; }
+}
