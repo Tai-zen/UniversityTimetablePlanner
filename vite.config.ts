@@ -33,7 +33,7 @@ react(),
       },
     },
     server: {
-      host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
+      proxy: {\n        "/api": { target: process.env.API_PROXY_TARGET || "http://localhost:5000", changeOrigin: true },\n      },\n      host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
       port: parseInt(process.env.PORT || '8443'),
       strictPort: true,
       watch: {
