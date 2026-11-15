@@ -120,8 +120,23 @@ function requireAdminKey(): void
  */
 function requireSupabaseUser(): void
 {
-    $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-    if (!preg_match('/^Bearer\\s+(.+)$/i', $authorization, $matches)) {
+    // Apache/Render may expose Authorization under a redirected server variable
+    // instead of HTTP_AUTHORIZATION. Check the common locations before rejecting.
+    $authorization =
+        $_SERVER['HTTP_AUTHORIZATION']
+        ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+        ?? '';
+
+    if ($authorization === '' && function_exists('getallheaders')) {
+        foreach (getallheaders() as $name => $value) {
+            if (strcasecmp($name, 'Authorization') === 0) {
+                $authorization = $value;
+                break;
+            }
+        }
+    }
+
+    if (!preg_match('/^Bearer\s+(.+)$/i', trim($authorization), $matches)) {
         respond(401, ['error' => 'Please sign in to access the curriculum.']);
     }
 
@@ -143,13 +158,19 @@ function requireSupabaseUser(): void
             'Accept: application/json',
         ],
     ]);
+
     $response = curl_exec($handle);
     $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
     $curlError = curl_error($handle);
     curl_close($handle);
 
     if ($response === false || $status !== 200) {
-        if ($curlError !== '') error_log('Supabase Auth verification failed: ' . $curlError);
-        respond(401, ['error' => 'Your session is invalid or has expired. Please sign in again.']);
+        if ($curlError !== '') {
+            error_log('Supabase Auth verification failed: ' . $curlError);
+        }
+
+        respond(401, [
+            'error' => 'Your session is invalid or has expired. Please sign in again.'
+        ]);
     }
 }
