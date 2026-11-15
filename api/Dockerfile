@@ -1,0 +1,21 @@
+FROM php:8.3-apache
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        libcurl4-openssl-dev \
+        libpq-dev \
+        libxml2-dev \
+    && docker-php-ext-install -j"$(nproc)" curl dom mbstring pdo_pgsql \
+    && a2enmod rewrite headers \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
+WORKDIR /var/www/html
+COPY . /var/www/html
+
+RUN chown -R www-data:www-data /var/www/html
+
+EXPOSE 80
