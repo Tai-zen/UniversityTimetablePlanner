@@ -2696,3 +2696,95 @@ button {
     gap: 18px;
   }
 }
+
+
+/* Real timetable document extraction results */
+.file-input {
+  display: block;
+  width: 100%;
+  margin: 1rem 0;
+  padding: 0.75rem;
+  border: 1px dashed var(--border, #d8dce5);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+.selected-file {
+  margin: 0.75rem 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border, #e4e7ec);
+  border-radius: 12px;
+}
+.extracted-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.extracted-table th,
+.extracted-table td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border, #e4e7ec);
+  white-space: nowrap;
+}
+.extracted-table th {
+  background: var(--surface, #f8f9fb);
+  color: var(--muted, #667085);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.extracted-table tr:last-child td {
+  border-bottom: 0;
+}
+.extracted-source {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: 10px;
+  background: var(--surface, #f8f9fb);
+}
+.extracted-source summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.extracted-source pre {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+
+
+/* Timetable actions */
+.timetable-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.timetable-actions .danger {
+  color: #b42318;
+  border-color: #f2c7c4;
+}
+.timetable-actions .danger:hover:not(:disabled) {
+  background: #fff1f0;
+}
+.timetable-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+@media (max-width: 640px) {
+  .timetable-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .timetable-actions button {
+    flex: 1;
+  }
+}

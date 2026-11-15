@@ -8,19 +8,12 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "format": "oxfmt",
-    "server": "node server/index.js",
-    "server:dev": "node --watch server/index.js"
+    "format": "oxfmt"
   },
   "dependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "axios": "^1.8.4",
-    "better-sqlite3": "^11.10.0",
-    "cheerio": "^1.0.0",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2"
+    "@supabase/supabase-js": "^2.57.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -31,8 +24,7 @@
     "@tailwindcss/vite": "^4.0.0",
     "oxfmt": "^0.76.0",
     "typescript": "^5.7.0",
-    "vite": "^8.0.5",
-    "@types/express": "^5.0.1"
+    "vite": "^8.0.5"
   },
   "packageManager": "pnpm@10.10.0"
 }
