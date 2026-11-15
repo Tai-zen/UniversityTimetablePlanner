@@ -50,7 +50,7 @@ try {
 
     $studentEndpoint =
         ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable'], true))
-        || ($method === 'POST' && in_array($path, ['/api/curriculum', '/api/timetable/import'], true))
+        || ($method === 'POST' && in_array($path, ['/api/curriculum', '/api/timetable/import', '/api/timetable/edit'], true))
         || ($method === 'DELETE' && $path === '/api/timetable');
 
     $authenticatedUserId = $studentEndpoint ? requireSupabaseUser() : null;
@@ -114,6 +114,51 @@ try {
         }
         $timetableRepository->delete((string) $authenticatedUserId, $type);
         respond(200, ['message' => 'The timetable has been deleted.']);
+    }
+
+    if ($method === 'POST' && $path === '/api/timetable/edit') {
+        $type = $body['type'] ?? '';
+        $entries = $body['entries'] ?? null;
+        $extractedText = $body['extractedText'] ?? '';
+        if (!in_array($type, ['class', 'exam'], true) || !is_array($entries) || !is_string($extractedText)) {
+            respond(400, ['error' => 'A timetable type, edited text and timetable entries are required.']);
+        }
+
+        $existing = $timetableRepository->getLatest((string) $authenticatedUserId, $type);
+        if (!$existing) respond(404, ['error' => 'Upload a timetable before editing it.']);
+
+        $selectedLookup = array_fill_keys(
+            $timetableRepository->getSelectedCourseCodes((string) $authenticatedUserId),
+            true
+        );
+        $cleanEntries = [];
+        foreach ($entries as $entry) {
+            if (!is_array($entry)) continue;
+            $code = strtoupper((string) preg_replace('/[^A-Z0-9]/i', '', (string) ($entry['code'] ?? '')));
+            if ($code === '' || !isset($selectedLookup[$code])) continue;
+            $cleanEntries[] = [
+                'code' => trim((string) ($entry['code'] ?? '')),
+                'title' => trim((string) ($entry['title'] ?? '')),
+                'day' => trim((string) ($entry['day'] ?? '')),
+                'date' => trim((string) ($entry['date'] ?? '')),
+                'startTime' => trim((string) ($entry['startTime'] ?? '')),
+                'endTime' => trim((string) ($entry['endTime'] ?? '')),
+                'venue' => trim((string) ($entry['venue'] ?? '')),
+                'rawLine' => trim((string) ($entry['rawLine'] ?? '')),
+            ];
+        }
+        if (!$cleanEntries) {
+            respond(400, ['error' => 'At least one edited row must match a course saved in your current semester.']);
+        }
+
+        $saved = $timetableRepository->save(
+            (string) $authenticatedUserId,
+            $type,
+            $existing['fileName'],
+            $extractedText,
+            $cleanEntries
+        );
+        respond(200, ['import' => $saved, 'message' => 'Your timetable edits have been saved.']);
     }
 
     if ($method === 'POST' && $path === '/api/timetable/import') {
