@@ -1,0 +1,104 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/Config.php';
+
+final class CurriculumService
+{
+    public function __construct(
+        private CurriculumRepository $repository,
+        private PortalClient $portal,
+        private CurriculumParser $parser
+    ) {}
+
+    public function getOptions(bool $force = false): array
+    {
+        $cached = $this->repository->getOptions();
+        $hours = max(1, Config::int('PROGRAMME_OPTIONS_CACHE_HOURS', 24));
+
+        if (!$force && $cached && $this->isFresh($cached['updatedAt'], $hours * 3600)) {
+            return $cached + ['source' => 'cache', 'stale' => false];
+        }
+
+        try {
+            $parsed = $this->parser->parseOptions($this->portal->fetchOptionsPage());
+            return $this->repository->saveOptions($parsed['programmes'], $parsed['levels'])
+                + ['source' => 'portal', 'stale' => false];
+        } catch (Throwable $error) {
+            $this->safeLog(null, null, 'OPTIONS_FETCH', $error->getMessage());
+            if ($cached) {
+                return $cached + [
+                    'source' => 'cache',
+                    'stale' => true,
+                    'warning' => 'The portal is unavailable; saved programme options are being used.',
+                ];
+            }
+            throw new RuntimeException('Unable to retrieve programme options from the portal, and no cached options are available.', 502, $error);
+        }
+    }
+
+    public function validateSelection(string $programme, string $level): void
+    {
+        $options = $this->getOptions();
+        $validProgramme = false;
+        $validLevel = false;
+
+        foreach ($options['programmes'] as $item) {
+            if (($item['value'] ?? null) === $programme) { $validProgramme = true; break; }
+        }
+        foreach ($options['levels'] as $item) {
+            if ((string) ($item['value'] ?? '') === $level) { $validLevel = true; break; }
+        }
+
+        if (!$validProgramme || !$validLevel) {
+            throw new InvalidArgumentException('The selected programme or level is not supported by the university portal.');
+        }
+    }
+
+    public function getCurriculum(string $programme, string $level, bool $force = false): array
+    {
+        $cached = $this->repository->getCurriculum($programme, $level);
+        $days = max(1, Config::int('CURRICULUM_CACHE_DAYS', 7));
+
+        if (!$force && $cached && $this->isFresh($cached['updatedAt'], $days * 86400)) {
+            return $cached + ['source' => 'cache', 'stale' => false];
+        }
+
+        try {
+            $parsed = $this->parser->parseCurriculum(
+                $this->portal->fetchCurriculumPage($programme, $level),
+                $programme,
+                $level
+            );
+            return $this->repository->saveCurriculum($programme, $level, $parsed)
+                + ['source' => 'portal', 'stale' => false];
+        } catch (Throwable $error) {
+            $type = str_contains($error->getMessage(), 'recognizable course rows') ? 'PARSE_ERROR' : 'CURRICULUM_FETCH';
+            $this->safeLog($programme, $level, $type, $error->getMessage());
+
+            if ($cached) {
+                return $cached + [
+                    'source' => 'cache',
+                    'stale' => true,
+                    'warning' => 'The portal could not be reached. This is the last successfully saved curriculum.',
+                ];
+            }
+
+            throw new RuntimeException('Unable to retrieve this curriculum from the portal, and no cached copy exists.', 502, $error);
+        }
+    }
+
+    private function isFresh(string $timestamp, int $maxAgeSeconds): bool
+    {
+        return (new DateTimeImmutable($timestamp))->getTimestamp() >= time() - $maxAgeSeconds;
+    }
+
+    private function safeLog(?string $programme, ?string $level, string $type, string $message): void
+    {
+        try {
+            $this->repository->logFailure($programme, $level, $type, $message);
+        } catch (Throwable $ignored) {
+            error_log('Could not persist curriculum error log: ' . $ignored->getMessage());
+        }
+    }
+}
