@@ -1196,6 +1196,10 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
   const [saved, setSaved] = useState<TimetableImport | null>(null);
   const [loading, setLoading] = useState(true);
   const [showUpload, setShowUpload] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editedText, setEditedText] = useState("");
+  const [editedEntries, setEditedEntries] = useState<TimetableEntry[]>([]);
+  const [savingEdits, setSavingEdits] = useState(false);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
 
@@ -1214,6 +1218,44 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
 
   useEffect(() => { void loadSaved(); }, [type]);
 
+  const beginEditing = () => {
+    if (!saved) return;
+    setEditedText(saved.extractedText);
+    setEditedEntries(saved.entries.map((entry) => ({ ...entry })));
+    setEditing(true);
+    setError("");
+  };
+
+  const updateEntry = (index: number, field: keyof TimetableEntry, value: string) => {
+    setEditedEntries((current) => current.map((entry, i) => i === index ? { ...entry, [field]: value } : entry));
+  };
+
+  const addEntry = () => setEditedEntries((current) => [...current, {
+    code: "", title: "", day: "", date: "", startTime: "", endTime: "", venue: "", rawLine: "",
+  }]);
+
+  const removeEntry = (index: number) => setEditedEntries((current) => current.filter((_, i) => i !== index));
+
+  const saveEdits = async () => {
+    if (!saved) return;
+    const validEntries = editedEntries.filter((entry) => entry.code.trim());
+    if (!validEntries.length) { setError("Add at least one course row before saving."); return; }
+    setSavingEdits(true);
+    setError("");
+    try {
+      const result = await timetableRequest<{ import: TimetableImport }>("/edit", {
+        method: "POST",
+        body: JSON.stringify({ type, extractedText: editedText, entries: validEntries }),
+      });
+      setSaved(result.import);
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your timetable edits could not be saved.");
+    } finally {
+      setSavingEdits(false);
+    }
+  };
+
   const deleteSaved = async () => {
     if (!saved || !window.confirm("Delete the uploaded " + type + " timetable? This cannot be undone.")) return;
     setDeleting(true);
@@ -1222,6 +1264,7 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
       await timetableRequest<{ message: string }>("?type=" + type, { method: "DELETE" });
       setSaved(null);
       setShowUpload(true);
+      setEditing(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The timetable could not be deleted.");
     } finally {
@@ -1237,7 +1280,7 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
       <div className="page-content">
         <div className="page-title-row"><div><p className="eyebrow">TIMETABLE IMPORT</p><h2>Build your {heading.toLowerCase()}</h2><p>Upload a PDF, image or Word document. The extracted entries will be saved to your account.</p></div></div>
         {error && <p className="auth-feedback error" role="alert">{error}</p>}
-        <UploadPanel type={type} onComplete={(data) => { setSaved(data); setShowUpload(false); setError(""); }} />
+        <UploadPanel type={type} onComplete={(data) => { setSaved(data); setShowUpload(false); setEditing(false); setError(""); }} />
         {saved && <button className="secondary" onClick={() => setShowUpload(false)}>Back to saved timetable</button>}
       </div>
     );
@@ -1245,8 +1288,29 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
 
   return (
     <div className={`page-content ${type === "exam" ? "exam-page" : "timetable-page"}`}>
-      <div className="page-title-row"><div><p className="eyebrow">SAVED TO YOUR ACCOUNT</p><h2>{heading}</h2><p>Last updated {new Date(saved.updatedAt).toLocaleString()} · {saved.fileName}</p></div><div className="timetable-actions"><button className="secondary" onClick={() => setShowUpload(true)}><Icon name="upload" size={16} /> Replace timetable</button><button className="secondary danger" disabled={deleting} onClick={() => void deleteSaved()}>{deleting ? "Deleting…" : "Delete timetable"}</button></div></div>
-      <TimetableTable data={saved} />
+      <div className="page-title-row"><div><p className="eyebrow">SAVED TO YOUR ACCOUNT</p><h2>{heading}</h2><p>Last updated {new Date(saved.updatedAt).toLocaleString()} · {saved.fileName}</p></div><div className="timetable-actions">
+        {!editing && <button className="secondary" onClick={beginEditing}><Icon name="edit" size={16} /> Edit extracted timetable</button>}
+        <button className="secondary" onClick={() => { setEditing(false); setShowUpload(true); }}><Icon name="upload" size={16} /> Replace timetable</button>
+        <button className="secondary danger" disabled={deleting} onClick={() => void deleteSaved()}>{deleting ? "Deleting…" : "Delete timetable"}</button>
+      </div></div>
+      {error && <p className="auth-feedback error" role="alert">{error}</p>}
+      {editing ? (
+        <section className="course-section timetable-editor">
+          <div className="section-title"><div><div><h3>Review and edit extracted timetable</h3><p>Correct the scanned text or update individual course details, then save your changes.</p></div></div><span>{editedEntries.length} rows</span></div>
+          <label className="editor-source-label">Scanned / extracted source text</label>
+          <textarea className="editor-source-text" value={editedText} onChange={(event) => setEditedText(event.target.value)} rows={8} placeholder="Edit the scanned text here…" />
+          <div className="editor-table-wrap">
+            <table className="extracted-table editor-table">
+              <thead><tr><th>Course code</th><th>Course title</th><th>Day</th><th>Date</th><th>Start</th><th>End</th><th>Venue</th><th></th></tr></thead>
+              <tbody>{editedEntries.map((entry, index) => <tr key={index}>
+                {(["code", "title", "day", "date", "startTime", "endTime", "venue"] as const).map((field) => <td key={field}><input aria-label={field} value={entry[field]} onChange={(event) => updateEntry(index, field, event.target.value)} /></td>)}
+                <td><button className="text-button danger" onClick={() => removeEntry(index)} aria-label="Remove row">Remove</button></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <div className="editor-actions"><button className="secondary" onClick={addEntry}>Add course row</button><span /><button className="secondary" onClick={() => setEditing(false)} disabled={savingEdits}>Cancel</button><button className="primary" onClick={() => void saveEdits()} disabled={savingEdits}>{savingEdits ? "Saving changes…" : "Save timetable changes"}</button></div>
+        </section>
+      ) : <TimetableTable data={saved} />}
     </div>
   );
 }
