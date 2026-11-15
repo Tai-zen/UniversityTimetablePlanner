@@ -30,7 +30,7 @@ if ($origin !== '') {
 }
 
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, X-Admin-Key');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Admin-Key');
 header('Access-Control-Max-Age: 86400');
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
@@ -45,6 +45,11 @@ try {
     // Keep the health endpoint available even before database credentials are configured.
     if ($method === 'GET' && $path === '/api/health') {
         respond(200, ['status' => 'ok', 'service' => 'RUN curriculum API']);
+    }
+
+    // Student-facing curriculum endpoints require a valid Supabase Auth access token.
+    if (($method === 'GET' && $path === '/api/curriculum/options') || ($method === 'POST' && $path === '/api/curriculum')) {
+        requireSupabaseUser();
     }
 
     $repository = new CurriculumRepository(Database::connection());
@@ -103,5 +108,45 @@ function requireAdminKey(): void
     $provided = $_SERVER['HTTP_X_ADMIN_KEY'] ?? '';
     if ($expected === '' || !hash_equals($expected, $provided)) {
         respond(401, ['error' => 'Administrator authentication required.']);
+    }
+}
+
+/**
+ * Verify the bearer token with Supabase Auth. The publishable key is public
+ * project configuration; the user's access token is what proves identity.
+ */
+function requireSupabaseUser(): void
+{
+    $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    if (!preg_match('/^Bearer\\s+(.+)$/i', $authorization, $matches)) {
+        respond(401, ['error' => 'Please sign in to access the curriculum.']);
+    }
+
+    $baseUrl = rtrim(Config::get('SUPABASE_URL', '') ?? '', '/');
+    $publishableKey = Config::get('SUPABASE_PUBLISHABLE_KEY', '') ?? '';
+    if ($baseUrl === '' || $publishableKey === '') {
+        error_log('Supabase Auth verification is not configured on the API server.');
+        respond(503, ['error' => 'Authentication service is not configured.']);
+    }
+
+    $handle = curl_init($baseUrl . '/auth/v1/user');
+    curl_setopt_array($handle, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_TIMEOUT => 12,
+        CURLOPT_HTTPHEADER => [
+            'apikey: ' . $publishableKey,
+            'Authorization: Bearer ' . trim($matches[1]),
+            'Accept: application/json',
+        ],
+    ]);
+    $response = curl_exec($handle);
+    $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
+    $curlError = curl_error($handle);
+    curl_close($handle);
+
+    if ($response === false || $status !== 200) {
+        if ($curlError !== '') error_log('Supabase Auth verification failed: ' . $curlError);
+        respond(401, ['error' => 'Your session is invalid or has expired. Please sign in again.']);
     }
 }
