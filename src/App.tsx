@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 
@@ -16,7 +16,26 @@ type View =
 
 type PortalOption = { value: string; label: string };
 type CurriculumCourse = { code: string; title: string; units: number; level: string; semester: string; category: "COMPULSORY" | "ELECTIVE" };
-type CurriculumResponse = { programme: string; level: string; courses: CurriculumCourse[]; updatedAt: string; source: "portal" | "cache"; stale: boolean; warning?: string };
+type CurriculumResponse = { programme: string; level: string; courses: CurriculumCourse[]; updatedAt: string; source: "portal" | "database" | "cache"; stale: boolean; warning?: string };
+type StudentAcademicProfile = { faculty: string; department: string; programme: string; programme_label: string; level: string; semester: string };
+type TimetableEntry = { code: string; title: string; day: string; date: string; startTime: string; endTime: string; venue: string; rawLine: string };
+type TimetableImport = { type: "class" | "exam"; fileName: string; extractedText: string; entries: TimetableEntry[]; updatedAt: string };
+
+function getInitials(name: string): string {
+  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "S";
+}
+
+async function timetableRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error("Please sign in to manage your timetable.");
+  const headers = new Headers(init?.headers || {});
+  headers.set("Authorization", `Bearer ${session.access_token}`);
+  if (!(init?.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  const response = await fetch(`${API_BASE}/api/timetable${path}`, { ...init, headers });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || "Unable to process the timetable document.");
+  return payload as T;
+}
 
 const FACULTY_DICTIONARY: Record<string, string[]> = {
   "Faculty of Basic Medical Sciences": [
@@ -241,65 +260,7 @@ function Icon({
   );
 }
 
-const schedule = [
-  {
-    day: "MON",
-    date: "14",
-    time: "9:00 AM",
-    end: "11:00 AM",
-    code: "CSC 411",
-    title: "Artificial Intelligence",
-    venue: "LT 2",
-    color: "orange",
-    lecturer: "Dr. A. Okafor",
-  },
-  {
-    day: "MON",
-    date: "14",
-    time: "1:00 PM",
-    end: "3:00 PM",
-    code: "CSC 417",
-    title: "Mobile App Development",
-    venue: "ICT Lab",
-    color: "purple",
-    lecturer: "Mrs. T. Adebayo",
-  },
-  {
-    day: "TUE",
-    date: "15",
-    time: "10:00 AM",
-    end: "12:00 PM",
-    code: "CSC 413",
-    title: "Computer Networks",
-    venue: "ETF 04",
-    color: "blue",
-    lecturer: "Dr. K. Bamidele",
-  },
-  {
-    day: "WED",
-    date: "16",
-    time: "8:00 AM",
-    end: "10:00 AM",
-    code: "CSC 419",
-    title: "Research Methodology",
-    venue: "LT 1",
-    color: "green",
-    lecturer: "Prof. S. Ola",
-  },
-  {
-    day: "THU",
-    date: "17",
-    time: "12:00 PM",
-    end: "2:00 PM",
-    code: "CSC 415",
-    title: "Compiler Construction",
-    venue: "CSC Lab",
-    color: "pink",
-    lecturer: "Dr. P. James",
-  },
-];
-
-const navItems: { id: View; label: string; icon: IconName }[] = [
+const navItems:const navItems: { id: View; label: string; icon: IconName }[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "courses", label: "My Courses", icon: "book" },
   { id: "class", label: "Class Timetable", icon: "calendar" },
@@ -807,51 +768,39 @@ function Sidebar({
   setView,
   open,
   setOpen,
+  onSignOut,
+  displayName,
+  initials,
+  profile,
 }: {
   view: View;
   setView: (v: View) => void;
   open: boolean;
   setOpen: (v: boolean) => void;
+  onSignOut: () => void;
+  displayName: string;
+  initials: string;
+  profile: StudentAcademicProfile | null;
 }) {
   return (
     <aside className={`sidebar ${open ? "open" : ""}`}>
       <div className="sidebar-top">
         <Logo light />
-        <button className="mobile-close" onClick={() => setOpen(false)}>
-          <Icon name="close" />
-        </button>
+        <button className="mobile-close" onClick={() => setOpen(false)}><Icon name="close" /></button>
       </div>
-      <div className="semester-chip">
-        <span>2024/2025</span>
-        <strong>First Semester</strong>
-      </div>
+      <div className="semester-chip"><span>ACADEMIC PROFILE</span><strong>{profile?.semester || "Semester not set"}</strong></div>
       <nav>
         {navItems.map((item) => (
-          <button
-            key={item.id}
-            className={view === item.id ? "active" : ""}
-            onClick={() => {
-              setView(item.id);
-              setOpen(false);
-            }}
-          >
-            <Icon name={item.icon} size={19} />
-            <span>{item.label}</span>
-            {item.id === "notifications" && <b>3</b>}
+          <button key={item.id} className={view === item.id ? "active" : ""} onClick={() => { setView(item.id); setOpen(false); }}>
+            <Icon name={item.icon} size={19} /><span>{item.label}</span>
           </button>
         ))}
       </nav>
       <div className="sidebar-footer">
-        <button onClick={() => setView("register")}>
-          <Icon name="logout" size={18} />
-          Sign out
-        </button>
+        <button onClick={onSignOut}><Icon name="logout" size={18} />Sign out</button>
         <div className="mini-profile">
-          <div className="avatar">TA</div>
-          <div>
-            <strong>Tobi Adebayo</strong>
-            <span>CSC · 400 Level</span>
-          </div>
+          <div className="avatar">{initials}</div>
+          <div><strong>{displayName}</strong><span>{profile ? `${profile.department} · ${profile.level} Level` : "Student account"}</span></div>
           <Icon name="chevron" size={16} />
         </div>
       </div>
@@ -859,185 +808,58 @@ function Sidebar({
   );
 }
 
-function AppHeader({ title, onMenu }: { title: string; onMenu: () => void }) {
+function AppHeader({ title, onMenu, initials }: { title: string; onMenu: () => void; initials: string }) {
   return (
     <header className="app-header">
-      <button className="menu-button" onClick={onMenu}>
-        <Icon name="menu" />
-      </button>
-      <div>
-        <small>REDEEMER’S UNIVERSITY</small>
-        <h1>{title}</h1>
-      </div>
+      <button className="menu-button" onClick={onMenu}><Icon name="menu" /></button>
+      <div><small>REDEEMER’S UNIVERSITY</small><h1>{title}</h1></div>
       <div className="header-tools">
-        <button className="icon-button">
-          <Icon name="search" />
-        </button>
-        <button className="icon-button has-dot">
-          <Icon name="bell" />
-        </button>
-        <div className="avatar">TA</div>
+        <button className="icon-button"><Icon name="search" /></button>
+        <button className="icon-button"><Icon name="bell" /></button>
+        <div className="avatar">{initials}</div>
       </div>
     </header>
   );
 }
 
-function Home({ setView }: { setView: (v: View) => void }) {
+function Home({ setView, displayName, profile }: { setView: (v: View) => void; displayName: string; profile: StudentAcademicProfile | null }) {
   return (
     <div className="page-content home-page">
       <section className="welcome-row">
         <div>
-          <p className="eyebrow">MONDAY, 14 OCTOBER</p>
-          <h2>Good morning, Tobi.</h2>
-          <p>
-            You have <strong>2 classes</strong> today. Here’s what’s ahead.
-          </p>
+          <p className="eyebrow">YOUR STUDENT COMPANION</p>
+          <h2>Welcome, {displayName}.</h2>
+          <p>{profile ? `${profile.programme_label} · ${profile.level} Level · ${profile.semester}` : "Your academic details will appear here once your profile is complete."}</p>
         </div>
-        <button className="secondary edit-semester">
-          <Icon name="edit" size={17} /> Edit semester
-        </button>
+        <button className="secondary edit-semester" onClick={() => setView("setup")}><Icon name="edit" size={17} /> Edit academic profile</button>
       </section>
       <section className="hero-card">
-        <div className="next-label">
-          <span>UP NEXT</span>
-          <b>Starts in 12 min</b>
-        </div>
+        <div className="next-label"><span>YOUR TIMETABLE</span><b>Ready when you are</b></div>
         <div className="hero-course">
-          <div className="course-code orange">
-            CSC
-            <br />
-            <strong>411</strong>
-          </div>
-          <div>
-            <span className="course-tag">ARTIFICIAL INTELLIGENCE</span>
-            <h3>Knowledge Representation & Reasoning</h3>
-            <div className="meta">
-              <span>
-                <Icon name="clock" size={16} />
-                9:00 AM – 11:00 AM
-              </span>
-              <span>
-                <Icon name="pin" size={16} />
-                Lecture Theatre 2
-              </span>
-              <span>
-                <Icon name="user" size={16} />
-                Dr. A. Okafor
-              </span>
-            </div>
-          </div>
+          <div className="course-code orange"><Icon name="calendar" size={28} /></div>
+          <div><span className="course-tag">PERSONAL TIMETABLE</span><h3>Build your real class and exam timetable</h3><div className="meta"><span>Upload a PDF, image or Word document</span></div></div>
         </div>
         <div className="hero-actions">
-          <button className="light-button">View course details</button>
-          <button className="white-button">
-            I’m on my way <Icon name="arrow" size={17} />
-          </button>
+          <button className="light-button" onClick={() => setView("class")}>Upload class timetable</button>
+          <button className="white-button" onClick={() => setView("exam")}>Upload exam timetable <Icon name="arrow" size={17} /></button>
         </div>
         <div className="hero-pattern" />
       </section>
       <div className="dashboard-grid">
         <section className="card today-card">
-          <div className="card-heading">
-            <div>
-              <p className="eyebrow">TODAY’S SCHEDULE</p>
-              <h3>Monday, 14 October</h3>
-            </div>
-            <button onClick={() => setView("class")}>
-              Full timetable <Icon name="arrow" size={15} />
-            </button>
-          </div>
-          <div className="timeline">
-            <div className="timeline-item current">
-              <div className="time">
-                <strong>9:00</strong>
-                <span>AM</span>
-              </div>
-              <i />
-              <div className="timeline-info">
-                <span className="course-dot orange" />{" "}
-                <strong>CSC 411 · Artificial Intelligence</strong>
-                <p>Lecture Theatre 2 · 2 hours</p>
-              </div>
-              <span className="status-pill live">UP NEXT</span>
-            </div>
-            <div className="timeline-item">
-              <div className="time">
-                <strong>1:00</strong>
-                <span>PM</span>
-              </div>
-              <i />
-              <div className="timeline-info">
-                <span className="course-dot purple" />{" "}
-                <strong>CSC 417 · Mobile App Development</strong>
-                <p>ICT Lab · 2 hours</p>
-              </div>
-              <span className="status-pill">IN 4 HRS</span>
-            </div>
-          </div>
-          <div className="free-time">
-            <span>
-              <Icon name="sparkle" size={17} />
-            </span>
-            <p>
-              <strong>You have a 2-hour break</strong> between classes today.
-            </p>
-          </div>
+          <div className="card-heading"><div><p className="eyebrow">YOUR COURSES</p><h3>University curriculum</h3></div><button onClick={() => setView("courses")}>View courses <Icon name="arrow" size={15} /></button></div>
+          <p>Your course list is retrieved from the university portal once, saved in the database, and reused whenever you return.</p>
+          <button className="secondary" onClick={() => setView("courses")}>Open my courses</button>
         </section>
         <aside className="right-stack">
-          <section className="card exam-preview">
-            <div className="card-heading">
-              <div>
-                <p className="eyebrow">NEXT EXAM</p>
-                <h3>Coming up</h3>
-              </div>
-              <button onClick={() => setView("exam")}>
-                <Icon name="chevron" />
-              </button>
-            </div>
-            <div className="exam-date">
-              <span>OCT</span>
-              <strong>28</strong>
-            </div>
-            <div className="exam-info">
-              <span>14 DAYS AWAY</span>
-              <h4>CSC 411</h4>
-              <p>Artificial Intelligence</p>
-              <small>
-                <Icon name="clock" size={14} /> 9:00 AM · Main Hall
-              </small>
-            </div>
-          </section>
-          <section className="quick-actions">
-            <p className="eyebrow">QUICK ACTIONS</p>
-            <div>
-              <button onClick={() => setView("class")}>
-                <span>
-                  <Icon name="upload" />
-                </span>
-                <strong>Upload timetable</strong>
-                <small>Image or PDF</small>
-              </button>
-              <button onClick={() => setView("courses")}>
-                <span>
-                  <Icon name="plus" />
-                </span>
-                <strong>Edit courses</strong>
-                <small>17 units selected</small>
-              </button>
-            </div>
-          </section>
+          <section className="card exam-preview"><div className="card-heading"><div><p className="eyebrow">CLASS TIMETABLE</p><h3>Import your schedule</h3></div></div><p>Upload your official class timetable to extract course codes, days, times and venues.</p><button className="secondary" onClick={() => setView("class")}>Open class timetable <Icon name="chevron" /></button></section>
+          <section className="quick-actions"><p className="eyebrow">QUICK ACTIONS</p><div>
+            <button onClick={() => setView("exam")}><span><Icon name="upload" /></span><strong>Upload exam timetable</strong><small>PDF, image or DOCX</small></button>
+            <button onClick={() => setView("profile")}><span><Icon name="user" /></span><strong>My profile</strong><small>View account details</small></button>
+          </div></section>
         </aside>
       </div>
-      <section className="tip-banner">
-        <span>
-          <Icon name="bell" />
-        </span>
-        <div>
-          <strong>Never miss a class</strong>
-          <p>Turn on reminders and we’ll notify you before every class and exam.</p>
-        </div>
-        <button onClick={() => setView("notifications")}>Set reminders</button>
-      </section>
+      <section className="tip-banner"><span><Icon name="bell" /></span><div><strong>Keep your timetable up to date</strong><p>Replace an uploaded document whenever your department publishes a revised schedule.</p></div><button onClick={() => setView("notifications")}>Notification settings</button></section>
     </div>
   );
 }
@@ -1100,378 +922,113 @@ function Courses({ setView }: { setView: (v: View) => void }) {
   </div>;
 }
 
-function UploadPanel({ type, onComplete }: { type: "class" | "exam"; onComplete: () => void }) {
+function UploadPanel({ type, onComplete }: { type: "class" | "exam"; onComplete: (data: TimetableImport) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
-  const start = () => {
+  const [error, setError] = useState("");
+
+  const start = async () => {
+    if (!file) { setError("Choose a PDF, image or Word document first."); return; }
     setUploading(true);
-    window.setTimeout(onComplete, 900);
+    setError("");
+    try {
+      const form = new FormData();
+      form.append("type", type);
+      form.append("file", file);
+      const result = await timetableRequest<{ import: TimetableImport }>("/import", { method: "POST", body: form });
+      onComplete(result.import);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The timetable could not be extracted.");
+    } finally {
+      setUploading(false);
+    }
   };
+
   return (
     <div className="upload-layout">
       <section className="upload-card">
-        <span className="upload-icon">
-          <Icon name="upload" size={28} />
-        </span>
+        <span className="upload-icon"><Icon name="upload" size={28} /></span>
         <h3>Upload your {type} timetable</h3>
-        <p>
-          Drop the school timetable here as an image or PDF. We’ll match entries to your selected
-          courses.
-        </p>
-        <button className="primary" onClick={start}>
-          {uploading ? "Reading timetable..." : "Choose a file"}
-        </button>
-        <span className="file-help">PDF, PNG or JPG · Max 10 MB</span>
-        {uploading && (
-          <div className="progress">
-            <i />
-            <span>Extracting course details with smart matching...</span>
-          </div>
-        )}
+        <p>Choose the official timetable. We’ll extract its text, identify course rows and save the result to your account.</p>
+        <input ref={inputRef} className="file-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.csv,application/pdf,image/png,image/jpeg,image/webp,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(event) => { setFile(event.target.files?.[0] || null); setError(""); }} />
+        <button type="button" className="secondary" onClick={() => inputRef.current?.click()}>Choose a file</button>
+        {file && <p className="selected-file">{file.name}</p>}
+        <button type="button" className="primary" disabled={uploading || !file} onClick={() => void start()}>{uploading ? "Extracting and saving…" : "Extract timetable"}</button>
+        <span className="file-help">PDF, PNG, JPG, WEBP, DOCX, TXT or CSV · Max 15 MB</span>
+        {error && <p className="auth-feedback error" role="alert">{error}</p>}
+        {uploading && <div className="progress"><i /><span>Reading document and identifying timetable entries…</span></div>}
       </section>
       <aside className="upload-tips">
         <p className="eyebrow">FOR BEST RESULTS</p>
-        <div>
-          <span>1</span>
-          <p>
-            <strong>Use a clear copy</strong>Make sure all text is readable and upright.
-          </p>
-        </div>
-        <div>
-          <span>2</span>
-          <p>
-            <strong>Upload the full page</strong>Include all days, times and venue columns.
-          </p>
-        </div>
-        <div>
-          <span>3</span>
-          <p>
-            <strong>Review before saving</strong>You can correct anything we’re unsure about.
-          </p>
-        </div>
+        <div><span>1</span><p><strong>Use a clear copy</strong>Make sure the page is readable and upright.</p></div>
+        <div><span>2</span><p><strong>Include the full table</strong>Course codes, days, times and venues help improve extraction.</p></div>
+        <div><span>3</span><p><strong>Review the extracted rows</strong>OCR can make mistakes, especially on blurry images.</p></div>
       </aside>
     </div>
   );
 }
 
-function ClassTimetable() {
-  const [ready, setReady] = useState(true);
-  const [review, setReview] = useState(false);
-  const [display, setDisplay] = useState<"week" | "list">("week");
-  if (!ready)
+function TimetableTable({ data }: { data: TimetableImport }) {
+  return (
+    <section className="course-section timetable-results">
+      <div className="section-title"><div><div><h3>Extracted timetable</h3><p>{data.entries.length} rows extracted from {data.fileName}</p></div></div><span>Saved to your account</span></div>
+      <div className="table-scroll">
+        <table className="extracted-table">
+          <thead><tr><th>Course code</th><th>Course title</th><th>Day</th><th>Date</th><th>Start</th><th>End</th><th>Venue</th></tr></thead>
+          <tbody>{data.entries.map((entry, index) => <tr key={`${entry.code}-${index}`}><td><strong>{entry.code || "—"}</strong></td><td>{entry.title || "—"}</td><td>{entry.day || "—"}</td><td>{entry.date || "—"}</td><td>{entry.startTime || "—"}</td><td>{entry.endTime || "—"}</td><td>{entry.venue || "—"}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <details className="extracted-source"><summary>View extracted source text</summary><pre>{data.extractedText}</pre></details>
+    </section>
+  );
+}
+
+function TimetablePage({ type }: { type: "class" | "exam" }) {
+  const [saved, setSaved] = useState<TimetableImport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [showUpload, setShowUpload] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadSaved = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const result = await timetableRequest<{ import: TimetableImport | null }>(`?type=${type}`);
+      setSaved(result.import);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load your saved timetable.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void loadSaved(); }, [type]);
+
+  const heading = type === "class" ? "Class timetable" : "Exam timetable";
+  if (loading) return <div className="page-content"><p>Loading your saved {type} timetable…</p></div>;
+
+  if (showUpload || !saved) {
     return (
       <div className="page-content">
-        <div className="page-title-row">
-          <div>
-            <p className="eyebrow">TIMETABLE IMPORT</p>
-            <h2>Build your class timetable</h2>
-            <p>Upload the official school timetable and we’ll do the sorting.</p>
-          </div>
-        </div>
-        <UploadPanel type="class" onComplete={() => setReview(true)} />
-        {review && <ExtractionReview onDone={() => setReady(true)} />}
+        <div className="page-title-row"><div><p className="eyebrow">TIMETABLE IMPORT</p><h2>Build your {heading.toLowerCase()}</h2><p>Upload a PDF, image or Word document. The extracted entries will be saved to your account.</p></div></div>
+        {error && <p className="auth-feedback error" role="alert">{error}</p>}
+        <UploadPanel type={type} onComplete={(data) => { setSaved(data); setShowUpload(false); setError(""); }} />
+        {saved && <button className="secondary" onClick={() => setShowUpload(false)}>Back to saved timetable</button>}
       </div>
     );
+  }
+
   return (
-    <div className="page-content timetable-page">
-      <div className="page-title-row">
-        <div>
-          <p className="eyebrow">WEEKLY SCHEDULE</p>
-          <h2>Class timetable</h2>
-          <p>14–18 October 2024 · Week 6</p>
-        </div>
-        <div className="title-actions">
-          <button className="secondary" onClick={() => setReady(false)}>
-            <Icon name="upload" size={16} /> Replace timetable
-          </button>
-          <div className="view-toggle">
-            <button
-              className={display === "week" ? "active" : ""}
-              onClick={() => setDisplay("week")}
-            >
-              <Icon name="grid" size={17} />
-            </button>
-            <button
-              className={display === "list" ? "active" : ""}
-              onClick={() => setDisplay("list")}
-            >
-              <Icon name="list" size={17} />
-            </button>
-          </div>
-        </div>
-      </div>
-      <div className="week-nav">
-        <button>←</button>
-        <strong>This week</strong>
-        <button>→</button>
-      </div>
-      {display === "week" ? (
-        <div className="week-grid">
-          {["MON 14", "TUE 15", "WED 16", "THU 17", "FRI 18"].map((day, i) => (
-            <div className={`day-column ${i === 0 ? "today" : ""}`} key={day}>
-              <div className="day-head">
-                <span>{day.split(" ")[0]}</span>
-                <strong>{day.split(" ")[1]}</strong>
-              </div>
-              {schedule
-                .filter((_, si) => si === i || (i === 0 && si === 1))
-                .map((item) => (
-                  <div className={`schedule-block ${item.color}`} key={item.code}>
-                    <span>{item.time}</span>
-                    <strong>{item.code}</strong>
-                    <p>{item.title}</p>
-                    <small>
-                      <Icon name="pin" size={12} /> {item.venue}
-                    </small>
-                  </div>
-                ))}
-              {i === 4 && (
-                <div className="no-class">
-                  No classes
-                  <br />
-                  <span>Enjoy your day</span>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <ScheduleList />
-      )}
-      <div className="schedule-key">
-        <span>
-          <i className="orange" /> Artificial Intelligence
-        </span>
-        <span>
-          <i className="blue" /> Computer Networks
-        </span>
-        <span>
-          <i className="purple" /> Mobile Development
-        </span>
-        <span>
-          <i className="green" /> Research
-        </span>
-      </div>
+    <div className={`page-content ${type === "exam" ? "exam-page" : "timetable-page"}`}>
+      <div className="page-title-row"><div><p className="eyebrow">SAVED TO YOUR ACCOUNT</p><h2>{heading}</h2><p>Last updated {new Date(saved.updatedAt).toLocaleString()} · {saved.fileName}</p></div><button className="secondary" onClick={() => setShowUpload(true)}><Icon name="upload" size={16} /> Replace timetable</button></div>
+      <TimetableTable data={saved} />
     </div>
   );
 }
 
-function ScheduleList() {
-  return (
-    <div className="schedule-list">
-      {schedule.map((item) => (
-        <div className="schedule-list-row" key={item.code}>
-          <div className="list-date">
-            <span>{item.day}</span>
-            <strong>{item.date}</strong>
-          </div>
-          <i className={item.color} />
-          <div className="list-time">
-            <strong>{item.time}</strong>
-            <span>{item.end}</span>
-          </div>
-          <div className="list-course">
-            <span>{item.code}</span>
-            <strong>{item.title}</strong>
-            <small>{item.lecturer}</small>
-          </div>
-          <div className="list-venue">
-            <Icon name="pin" size={16} />
-            {item.venue}
-          </div>
-          <button>
-            <Icon name="chevron" size={17} />
-          </button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ExtractionReview({ onDone }: { onDone: () => void }) {
-  return (
-    <div className="extraction-modal">
-      <div className="modal-head">
-        <span>
-          <Icon name="sparkle" />
-        </span>
-        <div>
-          <p className="eyebrow">EXTRACTION COMPLETE</p>
-          <h3>We found 5 matching courses</h3>
-        </div>
-        <b>92% match</b>
-      </div>
-      <p>One entry needs your attention before we create your schedule.</p>
-      <div className="uncertain-row">
-        <span className="warning">!</span>
-        <div>
-          <strong>CSC 417 · Mobile App Development</strong>
-          <p>
-            Thursday · <button>Choose a time</button> · ICT Lab
-          </p>
-        </div>
-        <button className="icon-button">
-          <Icon name="edit" />
-        </button>
-      </div>
-      <button className="primary wide" onClick={onDone}>
-        Confirm and generate timetable
-      </button>
-    </div>
-  );
-}
-
-function ExamTimetable() {
-  const [ready, setReady] = useState(true);
-  const [review, setReview] = useState(false);
-  if (!ready)
-    return (
-      <div className="page-content">
-        <div className="page-title-row">
-          <div>
-            <p className="eyebrow">EXAM TIMETABLE IMPORT</p>
-            <h2>Build your exam schedule</h2>
-            <p>Upload the official examination timetable to find your papers.</p>
-          </div>
-        </div>
-        <UploadPanel type="exam" onComplete={() => setReview(true)} />
-        {review && <ExtractionReview onDone={() => setReady(true)} />}
-      </div>
-    );
-  const exams = [
-    {
-      date: "28",
-      month: "OCT",
-      code: "CSC 411",
-      title: "Artificial Intelligence",
-      time: "9:00 AM – 12:00 PM",
-      venue: "Main Hall",
-      days: "14 days",
-    },
-    {
-      date: "31",
-      month: "OCT",
-      code: "CSC 413",
-      title: "Computer Networks",
-      time: "2:00 PM – 5:00 PM",
-      venue: "Multipurpose Hall",
-      days: "17 days",
-    },
-    {
-      date: "04",
-      month: "NOV",
-      code: "CSC 415",
-      title: "Compiler Construction",
-      time: "9:00 AM – 12:00 PM",
-      venue: "Main Hall",
-      days: "21 days",
-    },
-    {
-      date: "08",
-      month: "NOV",
-      code: "CSC 419",
-      title: "Research Methodology",
-      time: "2:00 PM – 5:00 PM",
-      venue: "LT 1",
-      days: "25 days",
-    },
-  ];
-  return (
-    <div className="page-content exam-page">
-      <div className="page-title-row">
-        <div>
-          <p className="eyebrow">FIRST SEMESTER EXAMS</p>
-          <h2>Exam timetable</h2>
-          <p>28 October – 8 November 2024 · 4 papers</p>
-        </div>
-        <button className="secondary" onClick={() => setReady(false)}>
-          <Icon name="upload" size={16} /> Replace timetable
-        </button>
-      </div>
-      <div className="exam-alert">
-        <span>
-          <Icon name="bell" />
-        </span>
-        <div>
-          <strong>Your first exam is in 14 days</strong>
-          <p>CSC 411 · Artificial Intelligence · Monday, 28 October at 9:00 AM</p>
-        </div>
-        <button>Set reminder</button>
-      </div>
-      <div className="exam-layout">
-        <div className="exam-list">
-          <div className="list-label">
-            <p className="eyebrow">YOUR PAPERS</p>
-            <span>4 exams</span>
-          </div>
-          {exams.map((x, i) => (
-            <div className="exam-row" key={x.code}>
-              <div className="exam-date large">
-                <span>{x.month}</span>
-                <strong>{x.date}</strong>
-              </div>
-              <div className="exam-line" />
-              <div className="exam-details">
-                <span>{x.code}</span>
-                <h3>{x.title}</h3>
-                <div>
-                  <small>
-                    <Icon name="clock" size={15} />
-                    {x.time}
-                  </small>
-                  <small>
-                    <Icon name="pin" size={15} />
-                    {x.venue}
-                  </small>
-                </div>
-              </div>
-              <div className="days-away">
-                <strong>{x.days}</strong>
-                <span>away</span>
-              </div>
-              {i === 0 && <b className="next-badge">NEXT</b>}
-            </div>
-          ))}
-        </div>
-        <aside className="exam-calendar card">
-          <div className="calendar-head">
-            <button>←</button>
-            <strong>October 2024</strong>
-            <button>→</button>
-          </div>
-          <div className="calendar-grid">
-            {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
-              <b key={`${d}${i}`}>{d}</b>
-            ))}
-            {Array.from({ length: 35 }, (_, i) => i - 1).map((d, i) => (
-              <span
-                key={i}
-                className={
-                  d === 28 || d === 31
-                    ? "exam-day"
-                    : d === 14
-                      ? "today-day"
-                      : d < 1 || d > 31
-                        ? "muted"
-                        : ""
-                }
-              >
-                {d > 0 && d <= 31 ? d : ""}
-              </span>
-            ))}
-          </div>
-          <div className="calendar-legend">
-            <span>
-              <i /> Exam day
-            </span>
-            <span>
-              <i /> Today
-            </span>
-          </div>
-        </aside>
-      </div>
-    </div>
-  );
-}
+function ClassTimetable() { return <TimetablePage type="class" />; }
+function ExamTimetable() { return <TimetablePage type="exam" />; }
 
 function Notifications() {
   const [enabled, setEnabled] = useState(true);
@@ -1579,110 +1136,42 @@ function Notifications() {
             </div>
           </div>
         </div>
-        <div className="notification-examples">
-          <div>
-            <span className="notif-logo">R</span>
-            <p>
-              <strong>Class starting soon</strong>
-              <b>now</b>
-              <span>CSC 411 starts in 15 minutes at Lecture Theatre 2.</span>
-            </p>
-          </div>
-          <div>
-            <span className="notif-logo blue">R</span>
-            <p>
-              <strong>Room change</strong>
-              <b>2h</b>
-              <span>CSC 413 has moved from LT 1 to ETF 04.</span>
-            </p>
-          </div>
-          <div>
-            <span className="notif-logo purple">R</span>
-            <p>
-              <strong>Exam tomorrow</strong>
-              <b>1d</b>
-              <span>CSC 411 is tomorrow at 9:00 AM in Main Hall.</span>
-            </p>
-          </div>
-        </div>
+        <div className="notification-examples"><p>Your class and exam reminders will appear here after you upload your timetable. No sample notifications are shown.</p></div>
       </section>
     </div>
   );
 }
 
-function Profile({ setView, onSignOut }: { setView: (v: View) => void; onSignOut: () => void }) {
+function Profile({ setView, onSignOut, displayName, email, initials, profile }: {
+  setView: (v: View) => void;
+  onSignOut: () => void;
+  displayName: string;
+  email: string;
+  initials: string;
+  profile: StudentAcademicProfile | null;
+}) {
   return (
     <div className="page-content profile-page">
-      <div className="page-title-row">
-        <div>
-          <p className="eyebrow">YOUR ACCOUNT</p>
-          <h2>Profile & settings</h2>
-          <p>Manage your student details and preferences.</p>
-        </div>
-      </div>
+      <div className="page-title-row"><div><p className="eyebrow">YOUR ACCOUNT</p><h2>Profile & settings</h2><p>Your details are taken from the account you signed up with.</p></div></div>
       <div className="profile-layout">
         <section className="profile-card">
           <div className="profile-hero">
-            <div className="profile-avatar">TA</div>
-            <div>
-              <h3>Tobi Adebayo</h3>
-              <p>run/csc/21/1042 · tobi@run.edu.ng</p>
-            </div>
-            <button className="secondary">
-              <Icon name="edit" size={16} /> Edit
-            </button>
+            <div className="profile-avatar">{initials}</div>
+            <div><h3>{displayName}</h3><p>{email || "Email not available"}</p></div>
+            <button className="secondary" onClick={() => setView("setup")}><Icon name="edit" size={16} /> Edit</button>
           </div>
           <div className="detail-grid">
-            <div>
-              <span>DEPARTMENT</span>
-              <strong>Computer Science</strong>
-            </div>
-            <div>
-              <span>PROGRAMME</span>
-              <strong>B.Sc. Computer Science</strong>
-            </div>
-            <div>
-              <span>CURRENT LEVEL</span>
-              <strong>400 Level</strong>
-            </div>
-            <div>
-              <span>SEMESTER</span>
-              <strong>First Semester</strong>
-            </div>
+            <div><span>FACULTY</span><strong>{profile?.faculty || "Not set"}</strong></div>
+            <div><span>DEPARTMENT</span><strong>{profile?.department || "Not set"}</strong></div>
+            <div><span>PROGRAMME</span><strong>{profile?.programme_label || "Not set"}</strong></div>
+            <div><span>CURRENT LEVEL</span><strong>{profile?.level ? `${profile.level} Level` : "Not set"}</strong></div>
+            <div><span>SEMESTER</span><strong>{profile?.semester || "Not set"}</strong></div>
           </div>
-          <button className="change-academic">
-            <Icon name="book" />
-            <span>
-              <strong>Academic profile</strong>
-              <small>Update your programme, level or semester</small>
-            </span>
-            <Icon name="chevron" />
-          </button>
+          <button className="change-academic" onClick={() => setView("setup")}><Icon name="book" /><span><strong>Academic profile</strong><small>Update your programme, level or semester</small></span><Icon name="chevron" /></button>
         </section>
         <aside className="account-links">
-          <button>
-            <Icon name="lock" />
-            <span>
-              <strong>Password & security</strong>
-              <small>Update your password</small>
-            </span>
-            <Icon name="chevron" />
-          </button>
-          <button>
-            <Icon name="bell" />
-            <span>
-              <strong>Notification settings</strong>
-              <small>Manage your reminders</small>
-            </span>
-            <Icon name="chevron" />
-          </button>
-          <button className="danger" onClick={onSignOut}>
-            <Icon name="logout" />
-            <span>
-              <strong>Sign out</strong>
-              <small>Sign out of this account</small>
-            </span>
-          </button>
+          <button onClick={() => setView("notifications")}><Icon name="bell" /><span><strong>Notification settings</strong><small>Manage your reminders</small></span><Icon name="chevron" /></button>
+          <button className="danger" onClick={onSignOut}><Icon name="logout" /><span><strong>Sign out</strong><small>Sign out of this account</small></span></button>
         </aside>
       </div>
     </div>
@@ -1693,6 +1182,7 @@ export default function App() {
   const [view, setView] = useState<View>("signin");
   const [menuOpen, setMenuOpen] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const [academicProfile, setAcademicProfile] = useState<StudentAcademicProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
@@ -1701,6 +1191,7 @@ export default function App() {
       if (!alive) return;
       setSession(nextSession);
       if (!nextSession) {
+        setAcademicProfile(null);
         setView("signin");
         setAuthLoading(false);
         return;
@@ -1711,11 +1202,11 @@ export default function App() {
         return;
       }
       try {
-        const { data, error } = await supabase.from("student_profiles").select("user_id").eq("user_id", nextSession.user.id).maybeSingle();
+        const { data, error } = await supabase.from("student_profiles").select("faculty, department, programme, programme_label, level, semester").eq("user_id", nextSession.user.id).maybeSingle();
         if (error) throw error;
-        if (alive) setView(data ? "home" : "setup");
+        if (alive) { setAcademicProfile(data); setView(data ? "home" : "setup"); }
       } catch {
-        if (alive) setView("setup");
+        if (alive) { setAcademicProfile(null); setView("setup"); }
       } finally {
         if (alive) setAuthLoading(false);
       }
@@ -1729,12 +1220,15 @@ export default function App() {
 
   const signOut = async () => {
     await supabase.auth.signOut();
+    setAcademicProfile(null);
     setView("signin");
   };
   const title = useMemo(
     () => navItems.find((n) => n.id === view)?.label || "Student Companion",
     [view],
   );
+  const displayName = String(session?.user.user_metadata?.full_name || session?.user.email?.split("@")[0] || "Student");
+  const initials = getInitials(displayName);
 
   if (authLoading) return <div className="auth-loading">Checking your secure session…</div>;
   if (!session) return <AuthScreen mode={view === "register" ? "register" : "signin"} setView={setView} />;
@@ -1746,18 +1240,18 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar view={view} setView={setView} onSignOut={signOut} open={menuOpen} setOpen={setMenuOpen} />
+      <Sidebar view={view} setView={setView} onSignOut={signOut} open={menuOpen} setOpen={setMenuOpen} displayName={displayName} initials={initials} profile={academicProfile} />
       {menuOpen && (
         <button className="menu-overlay" onClick={() => setMenuOpen(false)} aria-label="Close menu" />
       )}
       <main className="main-area">
-        <AppHeader title={title} onMenu={() => setMenuOpen(true)} />
-        {view === "home" && <Home setView={setView} />}
+        <AppHeader title={title} onMenu={() => setMenuOpen(true)} initials={initials} />
+        {view === "home" && <Home setView={setView} displayName={displayName} profile={academicProfile} />}
         {view === "courses" && <Courses setView={setView} />}
         {view === "class" && <ClassTimetable />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
-        {view === "profile" && <Profile setView={setView} onSignOut={signOut} />}
+        {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} />}
       </main>
       <nav className="bottom-nav">
         {navItems.slice(0, 5).map((item) => (
