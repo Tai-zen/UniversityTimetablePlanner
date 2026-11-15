@@ -807,6 +807,61 @@ function AppHeader({ title, onMenu, initials }: { title: string; onMenu: () => v
 }
 
 function Home({ setView, displayName, profile }: { setView: (v: View) => void; displayName: string; profile: StudentAcademicProfile | null }) {
+  const [courseCount, setCourseCount] = useState<number | null>(null);
+  const [classImport, setClassImport] = useState<TimetableImport | null>(null);
+  const [examImport, setExamImport] = useState<TimetableImport | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const loadDashboard = async () => {
+      setDashboardLoading(true);
+      setDashboardError("");
+      try {
+        const [classResult, examResult] = await Promise.all([
+          timetableRequest<{ import: TimetableImport | null }>("?type=class"),
+          timetableRequest<{ import: TimetableImport | null }>("?type=exam"),
+        ]);
+        const { data: selection, error: selectionError } = await supabase
+          .from("student_course_selections")
+          .select("selected_electives")
+          .eq("programme", profile?.programme || "")
+          .eq("level", profile?.level || "")
+          .eq("semester", profile?.semester || "")
+          .maybeSingle();
+        if (selectionError) throw selectionError;
+
+        let count = 0;
+        if (profile?.programme && profile.level && profile.semester) {
+          const curriculum = await curriculumRequest<CurriculumResponse>("", {
+            method: "POST",
+            body: JSON.stringify({ programme: profile.programme, level: profile.level }),
+          });
+          const semesterCourses = curriculum.courses.filter((course) =>
+            course.semester.toUpperCase().includes(profile.semester.toUpperCase())
+          );
+          const electives = Array.isArray(selection?.selected_electives) ? selection.selected_electives : [];
+          count = semesterCourses.filter((course) =>
+            course.category === "COMPULSORY" || (course.category === "ELECTIVE" && electives.includes(course.code))
+          ).length;
+        }
+        if (!active) return;
+        setCourseCount(count);
+        setClassImport(classResult.import);
+        setExamImport(examResult.import);
+      } catch (err) {
+        if (active) setDashboardError(err instanceof Error ? err.message : "Some dashboard information could not be loaded.");
+      } finally {
+        if (active) setDashboardLoading(false);
+      }
+    };
+    void loadDashboard();
+    return () => { active = false; };
+  }, [profile?.programme, profile?.level, profile?.semester]);
+
+  const upcomingExams = (examImport?.entries || []).slice(0, 3);
+
   return (
     <div className="page-content home-page">
       <section className="welcome-row">
@@ -818,29 +873,41 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
         <button className="secondary edit-semester" onClick={() => setView("setup")}><Icon name="edit" size={17} /> Edit academic profile</button>
       </section>
       <section className="hero-card">
-        <div className="next-label"><span>YOUR TIMETABLE</span><b>Ready when you are</b></div>
+        <div className="next-label"><span>YOUR TIMETABLE</span><b>{classImport || examImport ? "Your schedules are saved" : "Ready when you are"}</b></div>
         <div className="hero-course">
           <div className="course-code orange"><Icon name="calendar" size={28} /></div>
-          <div><span className="course-tag">PERSONAL TIMETABLE</span><h3>Build your real class and exam timetable</h3><div className="meta"><span>Upload a PDF, image or Word document</span></div></div>
+          <div><span className="course-tag">PERSONAL TIMETABLE</span><h3>{classImport || examImport ? "Your uploaded timetable is ready" : "Build your real class and exam timetable"}</h3><div className="meta"><span>Upload a PDF, image or Word document</span></div></div>
         </div>
         <div className="hero-actions">
-          <button className="light-button" onClick={() => setView("class")}>Upload class timetable</button>
-          <button className="white-button" onClick={() => setView("exam")}>Upload exam timetable <Icon name="arrow" size={17} /></button>
+          <button className="light-button" onClick={() => setView("class")}>{classImport ? "View class timetable" : "Upload class timetable"}</button>
+          <button className="white-button" onClick={() => setView("exam")}>{examImport ? "View exam timetable" : "Upload exam timetable"} <Icon name="arrow" size={17} /></button>
         </div>
         <div className="hero-pattern" />
       </section>
+      {dashboardError && <p className="auth-feedback error" role="alert">{dashboardError}</p>}
       <div className="dashboard-grid">
         <section className="card today-card">
-          <div className="card-heading"><div><p className="eyebrow">YOUR COURSES</p><h3>University curriculum</h3></div><button onClick={() => setView("courses")}>View courses <Icon name="arrow" size={15} /></button></div>
-          <p>Your course list is retrieved from the university portal once, saved in the database, and reused whenever you return.</p>
+          <div className="card-heading"><div><p className="eyebrow">YOUR COURSES</p><h3>Saved course selection</h3></div><button onClick={() => setView("courses")}>View courses <Icon name="arrow" size={15} /></button></div>
+          <p>{dashboardLoading ? "Loading your saved courses…" : courseCount === null ? "Your saved course information is currently unavailable." : `You have ${courseCount} courses saved for this semester.`}</p>
           <button className="secondary" onClick={() => setView("courses")}>Open my courses</button>
         </section>
         <aside className="right-stack">
-          <section className="card exam-preview"><div className="card-heading"><div><p className="eyebrow">CLASS TIMETABLE</p><h3>Import your schedule</h3></div></div><p>Upload your official class timetable to extract course codes, days, times and venues.</p><button className="secondary" onClick={() => setView("class")}>Open class timetable <Icon name="chevron" /></button></section>
-          <section className="quick-actions"><p className="eyebrow">QUICK ACTIONS</p><div>
-            <button onClick={() => setView("exam")}><span><Icon name="upload" /></span><strong>Upload exam timetable</strong><small>PDF, image or DOCX</small></button>
-            <button onClick={() => setView("profile")}><span><Icon name="user" /></span><strong>My profile</strong><small>View account details</small></button>
-          </div></section>
+          <section className="card exam-preview">
+            <div className="card-heading"><div><p className="eyebrow">CLASS TIMETABLE</p><h3>{classImport ? `${classImport.entries.length} saved entries` : "No timetable uploaded"}</h3></div></div>
+            <p>{classImport ? `Last updated ${new Date(classImport.updatedAt).toLocaleDateString()} · ${classImport.fileName}` : "Upload your official class timetable to see your course schedule here."}</p>
+            <button className="secondary" onClick={() => setView("class")}>{classImport ? "View class timetable" : "Upload class timetable"} <Icon name="chevron" /></button>
+          </section>
+          <section className="quick-actions">
+            <p className="eyebrow">EXAM TIMETABLE</p>
+            {examImport ? <>
+              <div><strong>{examImport.entries.length} of your saved courses scheduled</strong><small>{examImport.fileName}</small></div>
+              {upcomingExams.map((entry, index) => <div className="dashboard-exam-row" key={entry.code + entry.date + index}><strong>{entry.code}</strong><small>{entry.date} · {entry.startTime}{entry.endTime ? ` – ${entry.endTime}` : ""}</small></div>)}
+              <button className="secondary" onClick={() => setView("exam")}>View exam timetable <Icon name="chevron" /></button>
+            </> : <>
+              <p>No exam timetable uploaded yet.</p>
+              <button className="secondary" onClick={() => setView("exam")}>Upload exam timetable <Icon name="chevron" /></button>
+            </>}
+          </section>
         </aside>
       </div>
       <section className="tip-banner"><span><Icon name="bell" /></span><div><strong>Keep your timetable up to date</strong><p>Replace an uploaded document whenever your department publishes a revised schedule.</p></div><button onClick={() => setView("notifications")}>Notification settings</button></section>
