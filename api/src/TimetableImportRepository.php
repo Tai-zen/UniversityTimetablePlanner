@@ -26,6 +26,15 @@ final class TimetableImportRepository
         ];
     }
 
+    public function delete(string $userId, string $type): void
+    {
+        $statement = $this->db->prepare(
+            'DELETE FROM student_timetable_imports
+             WHERE user_id = :user_id AND timetable_type = :type'
+        );
+        $statement->execute(['user_id' => $userId, 'type' => $type]);
+    }
+
     public function save(string $userId, string $type, string $fileName, string $text, array $entries): array
     {
         $statement = $this->db->prepare(
