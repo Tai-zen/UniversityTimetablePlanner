@@ -55,10 +55,12 @@ final class CurriculumService
     public function getCurriculum(string $programme, string $level, bool $force = false): array
     {
         $cached = $this->repository->getCurriculum($programme, $level);
-        $days = max(1, Config::int('CURRICULUM_CACHE_DAYS', 7));
 
-        if (!$force && $cached && $this->isFresh($cached['updatedAt'], $days * 86400)) {
-            return $cached + ['source' => 'cache', 'stale' => false];
+        // Curriculum data is shared by programme and level. Once a successful
+        // portal response has been stored, always serve that database record.
+        // The university portal is contacted only on a cache miss or explicit refresh.
+        if (!$force && $cached) {
+            return $cached + ['source' => 'database', 'stale' => false];
         }
 
         try {
@@ -75,13 +77,13 @@ final class CurriculumService
 
             if ($cached) {
                 return $cached + [
-                    'source' => 'cache',
+                    'source' => 'database',
                     'stale' => true,
-                    'warning' => 'The portal could not be reached. This is the last successfully saved curriculum.',
+                    'warning' => 'The portal refresh failed. The last successfully saved database curriculum is being used.',
                 ];
             }
 
-            throw new RuntimeException('Unable to retrieve this curriculum from the portal, and no cached copy exists.', 502, $error);
+            throw new RuntimeException('Unable to retrieve this curriculum from the portal, and no saved database copy exists.', 502, $error);
         }
     }
 
