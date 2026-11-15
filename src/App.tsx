@@ -883,6 +883,7 @@ function formatUpcomingDate(date: Date): string {
 
 function Home({ setView, displayName, profile }: { setView: (v: View) => void; displayName: string; profile: StudentAcademicProfile | null }) {
   const [courseCount, setCourseCount] = useState<number | null>(null);
+  const [savedCoursesPreview, setSavedCoursesPreview] = useState<CurriculumCourse[]>([]);
   const [classImport, setClassImport] = useState<TimetableImport | null>(null);
   const [examImport, setExamImport] = useState<TimetableImport | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
@@ -908,6 +909,7 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
         if (selectionError) throw selectionError;
 
         let count = 0;
+        let preview: CurriculumCourse[] = [];
         if (profile?.programme && profile.level && profile.semester) {
           const curriculum = await curriculumRequest<CurriculumResponse>("", {
             method: "POST",
@@ -917,12 +919,14 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
             course.semester.toUpperCase().includes(profile.semester.toUpperCase())
           );
           const electives = Array.isArray(selection?.selected_electives) ? selection.selected_electives : [];
-          count = semesterCourses.filter((course) =>
+          preview = semesterCourses.filter((course) =>
             course.category === "COMPULSORY" || (course.category === "ELECTIVE" && electives.includes(course.code))
-          ).length;
+          );
+          count = preview.length;
         }
         if (!active) return;
         setCourseCount(count);
+        setSavedCoursesPreview(preview);
         setClassImport(classResult.import);
         setExamImport(examResult.import);
       } catch (err) {
@@ -951,7 +955,14 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
         <div className="next-label"><span>YOUR TIMETABLE</span><b>{classImport || examImport ? "Your schedules are saved" : "Ready when you are"}</b></div>
         <div className="hero-course">
           <div className="course-code orange"><Icon name="calendar" size={28} /></div>
-          <div><span className="course-tag">PERSONAL TIMETABLE</span><h3>{classImport || examImport ? "Your uploaded timetable is ready" : "Build your real class and exam timetable"}</h3><div className="meta"><span>Upload a PDF, image or Word document</span></div></div>
+          <div className="hero-next-event">
+            <span className="course-tag">{upcomingItems.length ? `NEXT ${upcomingItems[0].kind.toUpperCase()}` : "PERSONAL TIMETABLE"}</span>
+            {upcomingItems.length ? <>
+              <h3>{upcomingItems[0].entry.code}{upcomingItems[0].entry.title ? ` · ${upcomingItems[0].entry.title}` : ""}</h3>
+              <div className="meta"><span>{formatUpcomingDate(upcomingItems[0].startsAt)} · {upcomingItems[0].startsAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{upcomingItems[0].entry.endTime ? ` – ${upcomingItems[0].entry.endTime}` : ""}</span></div>
+              <div className="meta"><span>{upcomingItems[0].entry.venue || "Venue not specified"}</span></div>
+            </> : <><h3>{classImport || examImport ? "Your uploaded timetable is ready" : "Build your real class and exam timetable"}</h3><div className="meta"><span>Upload a PDF, image or Word document</span></div></>}
+          </div>
         </div>
         <div className="hero-actions">
           <button className="light-button" onClick={() => setView("class")}>{classImport ? "View class timetable" : "Upload class timetable"}</button>
@@ -964,6 +975,12 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
         <section className="card today-card">
           <div className="card-heading"><div><p className="eyebrow">YOUR COURSES</p><h3>Saved course selection</h3></div><button onClick={() => setView("courses")}>View courses <Icon name="arrow" size={15} /></button></div>
           <p>{dashboardLoading ? "Loading your saved courses…" : courseCount === null ? "Your saved course information is currently unavailable." : `You have ${courseCount} courses saved for this semester.`}</p>
+          {!dashboardLoading && savedCoursesPreview.length > 0 && <div className="dashboard-course-preview">
+            {savedCoursesPreview.slice(0, 5).map((course) => <div className="dashboard-course-chip" key={course.code}>
+              <strong>{course.code}</strong><span>{course.title}</span><small>{course.units} units</small>
+            </div>)}
+            {savedCoursesPreview.length > 5 && <p className="dashboard-course-more">+{savedCoursesPreview.length - 5} more saved courses</p>}
+          </div>}
           <button className="secondary" onClick={() => setView("courses")}>Open my courses</button>
         </section>
         <aside className="right-stack">
