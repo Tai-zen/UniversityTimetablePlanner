@@ -796,7 +796,14 @@ function AppHeader({ title, onMenu, initials }: { title: string; onMenu: () => v
   return (
     <header className="app-header">
       <button className="menu-button" onClick={onMenu}><Icon name="menu" /></button>
-      <div><small>REDEEMER’S UNIVERSITY</small><h1>{title}</h1></div>
+      <div className="app-header-brand">
+        <svg className="app-header-logo" viewBox="0 0 40 40" role="img" aria-label="Academic Planner logo">
+          <rect x="1" y="1" width="38" height="38" rx="12" fill="#173f2d" />
+          <path d="M11 10h11.5a6.5 6.5 0 0 1 0 13H16v7h-5V10Z" fill="none" stroke="#d9ef9a" strokeWidth="2.8" strokeLinejoin="round" />
+          <path d="M21 25h8M25 21v8" stroke="#d9ef9a" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+        <div><small>REDEEMER’S UNIVERSITY</small><h1>{title}</h1><span className="app-header-tagline">Courses · Classes · Exams</span></div>
+      </div>
       <div className="header-tools">
         <button className="icon-button"><Icon name="search" /></button>
         <button className="icon-button"><Icon name="bell" /></button>
@@ -1288,11 +1295,7 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
 
   return (
     <div className={`page-content ${type === "exam" ? "exam-page" : "timetable-page"}`}>
-      <div className="page-title-row"><div><p className="eyebrow">SAVED TO YOUR ACCOUNT</p><h2>{heading}</h2><p>Last updated {new Date(saved.updatedAt).toLocaleString()} · {saved.fileName}</p></div><div className="timetable-actions">
-        {!editing && <button className="secondary" onClick={beginEditing}><Icon name="edit" size={16} /> Edit extracted timetable</button>}
-        <button className="secondary" onClick={() => { setEditing(false); setShowUpload(true); }}><Icon name="upload" size={16} /> Replace timetable</button>
-        <button className="secondary danger" disabled={deleting} onClick={() => void deleteSaved()}>{deleting ? "Deleting…" : "Delete timetable"}</button>
-      </div></div>
+      <div className="page-title-row"><div><p className="eyebrow">SAVED TO YOUR ACCOUNT</p><h2>{heading}</h2><p>Last updated {new Date(saved.updatedAt).toLocaleString()} · {saved.fileName}</p></div></div>
       {error && <p className="auth-feedback error" role="alert">{error}</p>}
       {editing ? (
         <section className="course-section timetable-editor">
@@ -1311,6 +1314,11 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
           <div className="editor-actions"><button className="secondary" onClick={addEntry}>Add course row</button><span /><button className="secondary" onClick={() => setEditing(false)} disabled={savingEdits}>Cancel</button><button className="primary" onClick={() => void saveEdits()} disabled={savingEdits}>{savingEdits ? "Saving changes…" : "Save timetable changes"}</button></div>
         </section>
       ) : <TimetableTable data={saved} />}
+      <div className="timetable-actions timetable-management-actions" aria-label="Timetable management">
+        {!editing && <button className="secondary" onClick={beginEditing}><Icon name="edit" size={16} /> Edit extracted timetable</button>}
+        <button className="secondary" onClick={() => { setEditing(false); setShowUpload(true); }}><Icon name="upload" size={16} /> Replace timetable</button>
+        <button className="secondary danger" disabled={deleting} onClick={() => void deleteSaved()}>{deleting ? "Deleting…" : "Delete timetable"}</button>
+      </div>
     </div>
   );
 }
@@ -1512,7 +1520,7 @@ export default function App() {
     setView("signin");
   };
   const title = useMemo(
-    () => navItems.find((n) => n.id === view)?.label || "Student Companion",
+    () => navItems.find((n) => n.id === view)?.label || "Academic Planner",
     [view],
   );
   const displayName = String(session?.user.user_metadata?.full_name || session?.user.email?.split("@")[0] || "Student");
