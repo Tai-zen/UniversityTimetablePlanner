@@ -18,9 +18,15 @@ type CurriculumCourse = { code: string; title: string; units: number; level: str
 type CurriculumResponse = { programme: string; level: string; courses: CurriculumCourse[]; updatedAt: string; source: "portal" | "cache"; stale: boolean; warning?: string };
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 async function curriculumRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error("Please sign in to access the curriculum.");
   const response = await fetch(`${API_BASE}/api/curriculum${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.access_token}`,
+      ...(init?.headers || {}),
+    },
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || "Unable to contact the curriculum service.");
