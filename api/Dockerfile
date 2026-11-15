@@ -10,7 +10,9 @@ RUN apt-get update \
         libonig-dev \
         libzip-dev \
         poppler-utils \
+        imagemagick \
         tesseract-ocr \
+        tesseract-ocr-eng \
     && docker-php-ext-install -j"$(nproc)" curl dom mbstring pdo_pgsql zip \
     && a2enmod rewrite headers \
     && printf 'upload_max_filesize=16M\npost_max_size=18M\nmax_file_uploads=1\n' > /usr/local/etc/php/conf.d/uploads.ini \
