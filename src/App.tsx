@@ -12,15 +12,9 @@ type View =
   | "profile";
 
 type PortalOption = { value: string; label: string };
-type CurriculumCourse = {
-  code: string; title: string; units: number; level: string;
-  semester: string; category: "COMPULSORY" | "ELECTIVE";
-};
-type CurriculumResponse = {
-  programme: string; level: string; courses: CurriculumCourse[];
-  updatedAt: string; source: "portal" | "cache"; stale: boolean; warning?: string;
-};
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\\/$/, "");
+type CurriculumCourse = { code: string; title: string; units: number; level: string; semester: string; category: "COMPULSORY" | "ELECTIVE" };
+type CurriculumResponse = { programme: string; level: string; courses: CurriculumCourse[]; updatedAt: string; source: "portal" | "cache"; stale: boolean; warning?: string };
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 async function curriculumRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}/api/curriculum${path}`, {
     ...init,
@@ -474,7 +468,7 @@ function AuthScreen({
 
 function SetupScreen({ setView }: { setView: (v: View) => void }) {
   const [step, setStep] = useState(1);
-  const [selectedDepartment, setSelectedDepartment] = useState("Computer Science");
+  const [department, setDepartment] = useState("Computer Science");
   const [programmes, setProgrammes] = useState<PortalOption[]>([]);
   const [levels, setLevels] = useState<PortalOption[]>([]);
   const [programme, setProgramme] = useState("");
@@ -482,99 +476,300 @@ function SetupScreen({ setView }: { setView: (v: View) => void }) {
   const [semester, setSemester] = useState("FIRST SEMESTER");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [optionsWarning, setOptionsWarning] = useState("");
-
+  const [warning, setWarning] = useState("");
   useEffect(() => {
-    curriculumRequest<{ programmes: PortalOption[]; levels: PortalOption[]; stale: boolean; warning?: string }>("/options")
+    curriculumRequest<{programmes:PortalOption[];levels:PortalOption[];stale:boolean;warning?:string}>("/options")
       .then((data) => {
-        setProgrammes(data.programmes);
-        setLevels(data.levels);
+        setProgrammes(data.programmes); setLevels(data.levels);
         setProgramme(data.programmes.find((item) => item.value === "CMP")?.value || data.programmes[0]?.value || "");
         setLevel(data.levels.find((item) => item.value === "300")?.value || data.levels[0]?.value || "");
-        setOptionsWarning(data.warning || (data.stale ? "Using saved portal options because the portal is unavailable." : ""));
+        setWarning(data.warning || (data.stale ? "Using saved portal options because the portal is unavailable." : ""));
       })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
+      .catch((err: Error) => setError(err.message)).finally(() => setLoading(false));
   }, []);
-
   const departments = ["Computer Science", "Information Technology", "Mass Communication", "Accounting", "Biochemistry", "Political Science", "Nursing Science"];
-  const selectedProgramme = programmes.find((item) => item.value === programme);
+  const chosen = programmes.find((item) => item.value === programme);
   const continueToCourses = () => {
     if (!programme || !level) { setError("Select a programme and level first."); return; }
-    localStorage.setItem("run-academic-profile", JSON.stringify({
-      department: selectedDepartment, programme, programmeLabel: selectedProgramme?.label || programme,
-      level, semester,
-    }));
-    setError("");
+    localStorage.setItem("run-academic-profile", JSON.stringify({department, programme, programmeLabel: chosen?.label || programme, level, semester}));
     setView("courses");
   };
-
   return (
     <div className="setup-page">
-      <header className="setup-header">
-        <Logo />
-        <button className="quiet-btn" onClick={() => setView("signin")}>Save & exit</button>
-      </header>
+      <header className="setup-header"><Logo /><button className="quiet-btn" onClick={() => setView("signin")}>Save & exit</button></header>
       <main className="setup-main">
         <div className="stepper"><span>STEP {step} OF 2</span><div><b className="done" /><b className={step === 2 ? "done" : ""} /></div></div>
         <div className="eyebrow">YOUR ACADEMIC PROFILE</div>
         <h2>{step === 1 ? "What’s your department?" : "Complete your academic profile"}</h2>
         <p>{step === 1 ? "This helps us find the right curriculum for you." : "Programme and level options are loaded directly from the university portal."}</p>
-        {step === 1 ? (
-          <>
-            <div className="selection-grid">
-              {departments.map((item) => (
-                <button key={item} className={`selection-card ${selectedDepartment === item ? "selected" : ""}`} onClick={() => setSelectedDepartment(item)}>
-                  <span className="selection-icon">{item.slice(0, 2).toUpperCase()}</span><strong>{item}</strong>
-                  {selectedDepartment === item && <i><Icon name="check" size={14} /></i>}
-                </button>
-              ))}
+        {step === 1 ? <>
+          <div className="selection-grid">{departments.map((item) => <button key={item} className={`selection-card ${department === item ? "selected" : ""}`} onClick={() => setDepartment(item)}><span className="selection-icon">{item.slice(0,2).toUpperCase()}</span><strong>{item}</strong>{department === item && <i><Icon name="check" size={14} /></i>}</button>)}</div>
+          <button className="primary setup-next" onClick={() => setStep(2)}>Continue <Icon name="arrow" size={18} /></button>
+        </> : <>
+          {loading ? <p>Connecting to the university portal and loading its programme list…</p> : <div className="setup-fields">
+            <label className="field"><span>Department</span><div className="select-like">{department}<Icon name="chevron" size={17} /></div></label>
+            <label className="field"><span>Programme (from portal)</span><select value={programme} onChange={(e) => setProgramme(e.target.value)}>{programmes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+            <div className="field-row">
+              <label className="field"><span>Current level</span><select value={level} onChange={(e) => setLevel(e.target.value)}>{levels.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+              <label className="field"><span>Semester</span><select value={semester} onChange={(e) => setSemester(e.target.value)}><option value="FIRST SEMESTER">First Semester</option><option value="SECOND SEMESTER">Second Semester</option></select></label>
             </div>
-            <button className="primary setup-next" onClick={() => setStep(2)}>Continue <Icon name="arrow" size={18} /></button>
-          </>
-        ) : (
-          <>
-            {loading ? <p>Connecting to the university portal and loading its programme list…</p> : (
-              <div className="setup-fields">
-                <label className="field"><span>Department</span><div className="select-like">{selectedDepartment}<Icon name="chevron" size={17} /></div></label>
-                <label className="field"><span>Programme (from portal)</span>
-                  <select value={programme} onChange={(e) => setProgramme(e.target.value)}>
-                    {programmes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-                  </select>
-                </label>
-                <div className="field-row">
-                  <label className="field"><span>Current level</span><select value={level} onChange={(e) => setLevel(e.target.value)}>{levels.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-                  <label className="field"><span>Semester</span><select value={semester} onChange={(e) => setSemester(e.target.value)}><option value="FIRST SEMESTER">First Semester</option><option value="SECOND SEMESTER">Second Semester</option></select></label>
-                </div>
-              </div>
-            )}
-            {optionsWarning && <p role="status">{optionsWarning}</p>}
-            {error && <p role="alert">{error}</p>}
-            <div className="import-note"><span><Icon name="sparkle" /></span><div><strong>{loading ? "Loading portal options" : "Live curriculum lookup"}</strong><p>{loading ? "Please wait while we retrieve supported programmes and levels." : "Your courses will be retrieved when you continue."}</p></div><Icon name="check" className="green" /></div>
-            <div className="setup-actions">
-              <button className="secondary" onClick={() => setStep(1)}>Back</button>
-              <button className="primary" disabled={loading || !programmes.length || !levels.length} onClick={continueToCourses}>Find my courses <Icon name="arrow" size={18} /></button>
-            </div>
-          </>
-        )}
+          </div>}
+          {warning && <p role="status">{warning}</p>}{error && <p role="alert">{error}</p>}
+          <div className="import-note"><span><Icon name="sparkle" /></span><div><strong>Live curriculum lookup</strong><p>Your courses will be retrieved from the portal when you continue.</p></div><Icon name="check" className="green" /></div>
+          <div className="setup-actions"><button className="secondary" onClick={() => setStep(1)}>Back</button><button className="primary" disabled={loading || !programmes.length || !levels.length} onClick={continueToCourses}>Find my courses <Icon name="arrow" size={18} /></button></div>
+        </>}
       </main>
     </div>
   );
 }
-function CourseRow({ course, selected, locked, onToggle }: {
-  course: CurriculumCourse; selected: boolean; locked?: boolean; onToggle?: () => void;
+
+function Sidebar({
+  view,
+  setView,
+  open,
+  setOpen,
+}: {
+  view: View;
+  setView: (v: View) => void;
+  open: boolean;
+  setOpen: (v: boolean) => void;
 }) {
   return (
-    <div className={`course-row ${selected ? "selected" : ""}`}>
-      <button className="course-check" disabled={locked} onClick={onToggle}>
-        {locked ? <Icon name="lock" size={14} /> : selected ? <Icon name="check" size={15} /> : null}
+    <aside className={`sidebar ${open ? "open" : ""}`}>
+      <div className="sidebar-top">
+        <Logo light />
+        <button className="mobile-close" onClick={() => setOpen(false)}>
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="semester-chip">
+        <span>2024/2025</span>
+        <strong>First Semester</strong>
+      </div>
+      <nav>
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            className={view === item.id ? "active" : ""}
+            onClick={() => {
+              setView(item.id);
+              setOpen(false);
+            }}
+          >
+            <Icon name={item.icon} size={19} />
+            <span>{item.label}</span>
+            {item.id === "notifications" && <b>3</b>}
+          </button>
+        ))}
+      </nav>
+      <div className="sidebar-footer">
+        <button onClick={() => setView("register")}>
+          <Icon name="logout" size={18} />
+          Sign out
+        </button>
+        <div className="mini-profile">
+          <div className="avatar">TA</div>
+          <div>
+            <strong>Tobi Adebayo</strong>
+            <span>CSC · 400 Level</span>
+          </div>
+          <Icon name="chevron" size={16} />
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function AppHeader({ title, onMenu }: { title: string; onMenu: () => void }) {
+  return (
+    <header className="app-header">
+      <button className="menu-button" onClick={onMenu}>
+        <Icon name="menu" />
       </button>
-      <div className="course-abbr">{course.code.split(" ")[0]}<strong>{course.code.split(" ")[1] || ""}</strong></div>
-      <div className="course-name"><strong>{course.title}</strong><span>{course.code} · {course.level} Level</span></div>
-      <span className="unit-pill">{course.units} units</span>
-      <span className={`select-state ${locked ? "locked" : ""}`}>{locked ? "Required" : selected ? "Selected" : "Add"}</span>
+      <div>
+        <small>REDEEMER’S UNIVERSITY</small>
+        <h1>{title}</h1>
+      </div>
+      <div className="header-tools">
+        <button className="icon-button">
+          <Icon name="search" />
+        </button>
+        <button className="icon-button has-dot">
+          <Icon name="bell" />
+        </button>
+        <div className="avatar">TA</div>
+      </div>
+    </header>
+  );
+}
+
+function Home({ setView }: { setView: (v: View) => void }) {
+  return (
+    <div className="page-content home-page">
+      <section className="welcome-row">
+        <div>
+          <p className="eyebrow">MONDAY, 14 OCTOBER</p>
+          <h2>Good morning, Tobi.</h2>
+          <p>
+            You have <strong>2 classes</strong> today. Here’s what’s ahead.
+          </p>
+        </div>
+        <button className="secondary edit-semester">
+          <Icon name="edit" size={17} /> Edit semester
+        </button>
+      </section>
+      <section className="hero-card">
+        <div className="next-label">
+          <span>UP NEXT</span>
+          <b>Starts in 12 min</b>
+        </div>
+        <div className="hero-course">
+          <div className="course-code orange">
+            CSC
+            <br />
+            <strong>411</strong>
+          </div>
+          <div>
+            <span className="course-tag">ARTIFICIAL INTELLIGENCE</span>
+            <h3>Knowledge Representation & Reasoning</h3>
+            <div className="meta">
+              <span>
+                <Icon name="clock" size={16} />
+                9:00 AM – 11:00 AM
+              </span>
+              <span>
+                <Icon name="pin" size={16} />
+                Lecture Theatre 2
+              </span>
+              <span>
+                <Icon name="user" size={16} />
+                Dr. A. Okafor
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="hero-actions">
+          <button className="light-button">View course details</button>
+          <button className="white-button">
+            I’m on my way <Icon name="arrow" size={17} />
+          </button>
+        </div>
+        <div className="hero-pattern" />
+      </section>
+      <div className="dashboard-grid">
+        <section className="card today-card">
+          <div className="card-heading">
+            <div>
+              <p className="eyebrow">TODAY’S SCHEDULE</p>
+              <h3>Monday, 14 October</h3>
+            </div>
+            <button onClick={() => setView("class")}>
+              Full timetable <Icon name="arrow" size={15} />
+            </button>
+          </div>
+          <div className="timeline">
+            <div className="timeline-item current">
+              <div className="time">
+                <strong>9:00</strong>
+                <span>AM</span>
+              </div>
+              <i />
+              <div className="timeline-info">
+                <span className="course-dot orange" />{" "}
+                <strong>CSC 411 · Artificial Intelligence</strong>
+                <p>Lecture Theatre 2 · 2 hours</p>
+              </div>
+              <span className="status-pill live">UP NEXT</span>
+            </div>
+            <div className="timeline-item">
+              <div className="time">
+                <strong>1:00</strong>
+                <span>PM</span>
+              </div>
+              <i />
+              <div className="timeline-info">
+                <span className="course-dot purple" />{" "}
+                <strong>CSC 417 · Mobile App Development</strong>
+                <p>ICT Lab · 2 hours</p>
+              </div>
+              <span className="status-pill">IN 4 HRS</span>
+            </div>
+          </div>
+          <div className="free-time">
+            <span>
+              <Icon name="sparkle" size={17} />
+            </span>
+            <p>
+              <strong>You have a 2-hour break</strong> between classes today.
+            </p>
+          </div>
+        </section>
+        <aside className="right-stack">
+          <section className="card exam-preview">
+            <div className="card-heading">
+              <div>
+                <p className="eyebrow">NEXT EXAM</p>
+                <h3>Coming up</h3>
+              </div>
+              <button onClick={() => setView("exam")}>
+                <Icon name="chevron" />
+              </button>
+            </div>
+            <div className="exam-date">
+              <span>OCT</span>
+              <strong>28</strong>
+            </div>
+            <div className="exam-info">
+              <span>14 DAYS AWAY</span>
+              <h4>CSC 411</h4>
+              <p>Artificial Intelligence</p>
+              <small>
+                <Icon name="clock" size={14} /> 9:00 AM · Main Hall
+              </small>
+            </div>
+          </section>
+          <section className="quick-actions">
+            <p className="eyebrow">QUICK ACTIONS</p>
+            <div>
+              <button onClick={() => setView("class")}>
+                <span>
+                  <Icon name="upload" />
+                </span>
+                <strong>Upload timetable</strong>
+                <small>Image or PDF</small>
+              </button>
+              <button onClick={() => setView("courses")}>
+                <span>
+                  <Icon name="plus" />
+                </span>
+                <strong>Edit courses</strong>
+                <small>17 units selected</small>
+              </button>
+            </div>
+          </section>
+        </aside>
+      </div>
+      <section className="tip-banner">
+        <span>
+          <Icon name="bell" />
+        </span>
+        <div>
+          <strong>Never miss a class</strong>
+          <p>Turn on reminders and we’ll notify you before every class and exam.</p>
+        </div>
+        <button onClick={() => setView("notifications")}>Set reminders</button>
+      </section>
     </div>
   );
+}
+
+function CourseRow({ course, selected, locked, onToggle }: { course: CurriculumCourse; selected: boolean; locked?: boolean; onToggle?: () => void }) {
+  return <div className={`course-row ${selected ? "selected" : ""}`}>
+    <button className="course-check" disabled={locked} onClick={onToggle}>{locked ? <Icon name="lock" size={14} /> : selected ? <Icon name="check" size={15} /> : null}</button>
+    <div className="course-abbr">{course.code.split(" ")[0]}<strong>{course.code.split(" ")[1] || ""}</strong></div>
+    <div className="course-name"><strong>{course.title}</strong><span>{course.code} · {course.level} Level</span></div>
+    <span className="unit-pill">{course.units} units</span><span className={`select-state ${locked ? "locked" : ""}`}>{locked ? "Required" : selected ? "Selected" : "Add"}</span>
+  </div>;
 }
 
 function Courses({ setView }: { setView: (v: View) => void }) {
@@ -583,50 +778,671 @@ function Courses({ setView }: { setView: (v: View) => void }) {
   const [tab, setTab] = useState<"select" | "review">("select");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [profile, setProfile] = useState<{ programme: string; programmeLabel: string; level: string; semester: string } | null>(null);
-
+  const [profile, setProfile] = useState<{programme:string;programmeLabel:string;level:string;semester:string}|null>(null);
   const loadCurriculum = async () => {
     try {
       setLoading(true); setError("");
       const saved = localStorage.getItem("run-academic-profile");
-      if (!saved) throw new Error("Your academic profile is missing. Please complete setup first.");
+      if (!saved) { setView("setup"); return; }
       const details = JSON.parse(saved);
       setProfile(details);
-      const data = await curriculumRequest<CurriculumResponse>("", {
-        method: "POST", body: JSON.stringify({ programme: details.programme, level: details.level }),
-      });
+      const data = await curriculumRequest<CurriculumResponse>("", {method:"POST",body:JSON.stringify({programme:details.programme,level:details.level})});
       setCurriculum(data);
       setSelected((current) => current.length ? current.filter((code) => data.courses.some((course) => course.code === code && course.category === "ELECTIVE")) : []);
     } catch (err) { setError(err instanceof Error ? err.message : "Could not load curriculum."); }
     finally { setLoading(false); }
   };
-
   useEffect(() => { void loadCurriculum(); }, []);
-
   const courses = curriculum?.courses || [];
   const semesterCourses = courses.filter((course) => course.semester.toUpperCase().includes(profile?.semester || "FIRST"));
   const compulsoryCourses = semesterCourses.filter((course) => course.category === "COMPULSORY");
   const electiveCourses = semesterCourses.filter((course) => course.category === "ELECTIVE");
-  const total = [...compulsoryCourses, ...electiveCourses.filter((course) => selected.includes(course.code))]
-    .reduce((sum, course) => sum + course.units, 0);
-  const toggle = (code: string) => setSelected((current) => current.includes(code) ? current.filter((item) => item !== code) : [...current, code]);
+  const total = [...compulsoryCourses,...electiveCourses.filter((course) => selected.includes(course.code))].reduce((sum,course)=>sum+course.units,0);
+  const toggle = (code:string) => setSelected((current)=>current.includes(code)?current.filter((item)=>item!==code):[...current,code]);
+  return <div className="page-content courses-page">
+    <div className="page-title-row"><div><p className="eyebrow">REDEEMER’S UNIVERSITY · {profile?.semester || "CURRICULUM"}</p><h2>Choose your courses</h2><p>{profile?.programmeLabel || "Programme"} · {profile?.level || ""} Level</p></div><button className="secondary" onClick={()=>setView("setup")}><Icon name="edit" size={16}/> Edit profile</button></div>
+    <div className="import-status"><span><Icon name={curriculum?.stale ? "clock" : "check"}/></span><div><strong>{loading?"Retrieving curriculum…":error?"Curriculum unavailable":curriculum?.stale?"Showing saved curriculum":"Curriculum retrieved successfully"}</strong><p>{loading?"Contacting the Redeemer’s University portal.":error||curriculum?.warning||(curriculum?`Last synced ${new Date(curriculum.updatedAt).toLocaleString()} · Source: ${curriculum.source}`:"No curriculum loaded.")}</p></div><button disabled={loading} onClick={()=>void loadCurriculum()}>Reload</button></div>
+    {error && <p role="alert">{error}</p>}
+    {loading ? <section className="course-section"><p>Loading course list from the university portal…</p></section> : !error && !semesterCourses.length ? <section className="course-section"><p>No courses were returned for this semester and level. Try reloading or check the academic profile.</p></section> : !error && <>
+      <div className="course-tabs"><button className={tab==="select"?"active":""} onClick={()=>setTab("select")}>Select courses</button><button className={tab==="review"?"active":""} onClick={()=>setTab("review")}>Review selection <span>{compulsoryCourses.length+selected.length}</span></button></div>
+      {tab==="select" ? <>
+        <section className="course-section"><div className="section-title"><div><span className="required-icon"><Icon name="lock" size={16}/></span><div><h3>Compulsory courses</h3><p>Required for your programme and selected automatically.</p></div></div><span>{compulsoryCourses.length} courses</span></div><div className="course-list">{compulsoryCourses.map((course)=><CourseRow key={course.code} course={course} selected locked/>)}</div></section>
+        <section className="course-section"><div className="section-title"><div><span className="elective-icon"><Icon name="sparkle" size={16}/></span><div><h3>Elective courses</h3><p>Choose courses that fit your interests and unit limit.</p></div></div><span>{selected.length} selected</span></div><div className="course-list">{electiveCourses.map((course)=><CourseRow key={course.code} course={course} selected={selected.includes(course.code)} onToggle={()=>toggle(course.code)}/>)}</div></section>
+      </> : <section className="review-card"><div className="review-head"><span><Icon name="check" size={24}/></span><div><h3>Your course selection</h3><p>Review your {compulsoryCourses.length+selected.length} courses before continuing.</p></div></div>{[...compulsoryCourses,...electiveCourses.filter((course)=>selected.includes(course.code))].map((course)=><div className="review-line" key={course.code}><span>{course.code}</span><strong>{course.title}</strong><small>{course.units} units</small></div>)}</section>}
+      <div className="course-footer"><div><span>TOTAL UNITS</span><strong>{total}</strong><small>Based on the courses selected above</small></div><button className="primary" onClick={()=>setView("home")}>Save & continue <Icon name="arrow" size={18}/></button></div>
+    </>}
+  </div>;
+}
 
+function UploadPanel({ type, onComplete }: { type: "class" | "exam"; onComplete: () => void }) {
+  const [uploading, setUploading] = useState(false);
+  const start = () => {
+    setUploading(true);
+    window.setTimeout(onComplete, 900);
+  };
   return (
-    <div className="page-content courses-page">
-      <div className="page-title-row"><div><p className="eyebrow">REDEEMER’S UNIVERSITY · {profile?.semester || "CURRICULUM"}</p><h2>Choose your courses</h2><p>{profile?.programmeLabel || "Programme"} · {profile?.level || ""} Level</p></div><button className="secondary" onClick={() => setView("setup")}><Icon name="edit" size={16} /> Edit profile</button></div>
-      <div className="import-status"><span><Icon name={curriculum?.stale ? "clock" : "check"} /></span><div><strong>{loading ? "Retrieving curriculum…" : error ? "Curriculum unavailable" : curriculum?.stale ? "Showing saved curriculum" : "Curriculum retrieved successfully"}</strong><p>{loading ? "Contacting the Redeemer’s University portal." : error || curriculum?.warning || (curriculum ? `Last synced ${new Date(curriculum.updatedAt).toLocaleString()} · Source: ${curriculum.source}` : "No curriculum loaded.")}</p></div><button disabled={loading} onClick={() => void loadCurriculum()}>Reload</button></div>
-      {error && <p role="alert">{error}</p>}
-      {loading ? <section className="course-section"><p>Loading course list from the university portal…</p></section> : !error && !semesterCourses.length ? <section className="course-section"><p>No courses were returned for this semester and level. Try refreshing or check the academic profile.</p></section> : (
-        <>
-          <div className="course-tabs"><button className={tab === "select" ? "active" : ""} onClick={() => setTab("select")}>Select courses</button><button className={tab === "review" ? "active" : ""} onClick={() => setTab("review")}>Review selection <span>{compulsoryCourses.length + selected.length}</span></button></div>
-          {tab === "select" ? <>
-            <section className="course-section"><div className="section-title"><div><span className="required-icon"><Icon name="lock" size={16} /></span><div><h3>Compulsory courses</h3><p>Required for your programme and selected automatically.</p></div></div><span>{compulsoryCourses.length} courses</span></div><div className="course-list">{compulsoryCourses.map((course) => <CourseRow key={course.code} course={course} selected locked />)}</div></section>
-            <section className="course-section"><div className="section-title"><div><span className="elective-icon"><Icon name="sparkle" size={16} /></span><div><h3>Elective courses</h3><p>Choose courses that fit your interests and unit limit.</p></div></div><span>{selected.length} selected</span></div><div className="course-list">{electiveCourses.map((course) => <CourseRow key={course.code} course={course} selected={selected.includes(course.code)} onToggle={() => toggle(course.code)} />)}</div></section>
-          </> : <section className="review-card"><div className="review-head"><span><Icon name="check" size={24} /></span><div><h3>Your course selection</h3><p>Review your {compulsoryCourses.length + selected.length} courses before continuing.</p></div></div>{[...compulsoryCourses, ...electiveCourses.filter((course) => selected.includes(course.code))].map((course) => <div className="review-line" key={course.code}><span>{course.code}</span><strong>{course.title}</strong><small>{course.units} units</small></div>)}</section>}
-          <div className="course-footer"><div><span>TOTAL UNITS</span><strong>{total}</strong><small>Based on the courses selected above</small></div><button className="primary" onClick={() => setView("home")}>Save & continue <Icon name="arrow" size={18} /></button></div>
-        </>
-      )}
+    <div className="upload-layout">
+      <section className="upload-card">
+        <span className="upload-icon">
+          <Icon name="upload" size={28} />
+        </span>
+        <h3>Upload your {type} timetable</h3>
+        <p>
+          Drop the school timetable here as an image or PDF. We’ll match entries to your selected
+          courses.
+        </p>
+        <button className="primary" onClick={start}>
+          {uploading ? "Reading timetable..." : "Choose a file"}
+        </button>
+        <span className="file-help">PDF, PNG or JPG · Max 10 MB</span>
+        {uploading && (
+          <div className="progress">
+            <i />
+            <span>Extracting course details with smart matching...</span>
+          </div>
+        )}
+      </section>
+      <aside className="upload-tips">
+        <p className="eyebrow">FOR BEST RESULTS</p>
+        <div>
+          <span>1</span>
+          <p>
+            <strong>Use a clear copy</strong>Make sure all text is readable and upright.
+          </p>
+        </div>
+        <div>
+          <span>2</span>
+          <p>
+            <strong>Upload the full page</strong>Include all days, times and venue columns.
+          </p>
+        </div>
+        <div>
+          <span>3</span>
+          <p>
+            <strong>Review before saving</strong>You can correct anything we’re unsure about.
+          </p>
+        </div>
+      </aside>
     </div>
   );
 }
 
+function ClassTimetable() {
+  const [ready, setReady] = useState(true);
+  const [review, setReview] = useState(false);
+  const [display, setDisplay] = useState<"week" | "list">("week");
+  if (!ready)
+    return (
+      <div className="page-content">
+        <div className="page-title-row">
+          <div>
+            <p className="eyebrow">TIMETABLE IMPORT</p>
+            <h2>Build your class timetable</h2>
+            <p>Upload the official school timetable and we’ll do the sorting.</p>
+          </div>
+        </div>
+        <UploadPanel type="class" onComplete={() => setReview(true)} />
+        {review && <ExtractionReview onDone={() => setReady(true)} />}
+      </div>
+    );
+  return (
+    <div className="page-content timetable-page">
+      <div className="page-title-row">
+        <div>
+          <p className="eyebrow">WEEKLY SCHEDULE</p>
+          <h2>Class timetable</h2>
+          <p>14–18 October 2024 · Week 6</p>
+        </div>
+        <div className="title-actions">
+          <button className="secondary" onClick={() => setReady(false)}>
+            <Icon name="upload" size={16} /> Replace timetable
+          </button>
+          <div className="view-toggle">
+            <button
+              className={display === "week" ? "active" : ""}
+              onClick={() => setDisplay("week")}
+            >
+              <Icon name="grid" size={17} />
+            </button>
+            <button
+              className={display === "list" ? "active" : ""}
+              onClick={() => setDisplay("list")}
+            >
+              <Icon name="list" size={17} />
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="week-nav">
+        <button>←</button>
+        <strong>This week</strong>
+        <button>→</button>
+      </div>
+      {display === "week" ? (
+        <div className="week-grid">
+          {["MON 14", "TUE 15", "WED 16", "THU 17", "FRI 18"].map((day, i) => (
+            <div className={`day-column ${i === 0 ? "today" : ""}`} key={day}>
+              <div className="day-head">
+                <span>{day.split(" ")[0]}</span>
+                <strong>{day.split(" ")[1]}</strong>
+              </div>
+              {schedule
+                .filter((_, si) => si === i || (i === 0 && si === 1))
+                .map((item) => (
+                  <div className={`schedule-block ${item.color}`} key={item.code}>
+                    <span>{item.time}</span>
+                    <strong>{item.code}</strong>
+                    <p>{item.title}</p>
+                    <small>
+                      <Icon name="pin" size={12} /> {item.venue}
+                    </small>
+                  </div>
+                ))}
+              {i === 4 && (
+                <div className="no-class">
+                  No classes
+                  <br />
+                  <span>Enjoy your day</span>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <ScheduleList />
+      )}
+      <div className="schedule-key">
+        <span>
+          <i className="orange" /> Artificial Intelligence
+        </span>
+        <span>
+          <i className="blue" /> Computer Networks
+        </span>
+        <span>
+          <i className="purple" /> Mobile Development
+        </span>
+        <span>
+          <i className="green" /> Research
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ScheduleList() {
+  return (
+    <div className="schedule-list">
+      {schedule.map((item) => (
+        <div className="schedule-list-row" key={item.code}>
+          <div className="list-date">
+            <span>{item.day}</span>
+            <strong>{item.date}</strong>
+          </div>
+          <i className={item.color} />
+          <div className="list-time">
+            <strong>{item.time}</strong>
+            <span>{item.end}</span>
+          </div>
+          <div className="list-course">
+            <span>{item.code}</span>
+            <strong>{item.title}</strong>
+            <small>{item.lecturer}</small>
+          </div>
+          <div className="list-venue">
+            <Icon name="pin" size={16} />
+            {item.venue}
+          </div>
+          <button>
+            <Icon name="chevron" size={17} />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ExtractionReview({ onDone }: { onDone: () => void }) {
+  return (
+    <div className="extraction-modal">
+      <div className="modal-head">
+        <span>
+          <Icon name="sparkle" />
+        </span>
+        <div>
+          <p className="eyebrow">EXTRACTION COMPLETE</p>
+          <h3>We found 5 matching courses</h3>
+        </div>
+        <b>92% match</b>
+      </div>
+      <p>One entry needs your attention before we create your schedule.</p>
+      <div className="uncertain-row">
+        <span className="warning">!</span>
+        <div>
+          <strong>CSC 417 · Mobile App Development</strong>
+          <p>
+            Thursday · <button>Choose a time</button> · ICT Lab
+          </p>
+        </div>
+        <button className="icon-button">
+          <Icon name="edit" />
+        </button>
+      </div>
+      <button className="primary wide" onClick={onDone}>
+        Confirm and generate timetable
+      </button>
+    </div>
+  );
+}
+
+function ExamTimetable() {
+  const [ready, setReady] = useState(true);
+  const [review, setReview] = useState(false);
+  if (!ready)
+    return (
+      <div className="page-content">
+        <div className="page-title-row">
+          <div>
+            <p className="eyebrow">EXAM TIMETABLE IMPORT</p>
+            <h2>Build your exam schedule</h2>
+            <p>Upload the official examination timetable to find your papers.</p>
+          </div>
+        </div>
+        <UploadPanel type="exam" onComplete={() => setReview(true)} />
+        {review && <ExtractionReview onDone={() => setReady(true)} />}
+      </div>
+    );
+  const exams = [
+    {
+      date: "28",
+      month: "OCT",
+      code: "CSC 411",
+      title: "Artificial Intelligence",
+      time: "9:00 AM – 12:00 PM",
+      venue: "Main Hall",
+      days: "14 days",
+    },
+    {
+      date: "31",
+      month: "OCT",
+      code: "CSC 413",
+      title: "Computer Networks",
+      time: "2:00 PM – 5:00 PM",
+      venue: "Multipurpose Hall",
+      days: "17 days",
+    },
+    {
+      date: "04",
+      month: "NOV",
+      code: "CSC 415",
+      title: "Compiler Construction",
+      time: "9:00 AM – 12:00 PM",
+      venue: "Main Hall",
+      days: "21 days",
+    },
+    {
+      date: "08",
+      month: "NOV",
+      code: "CSC 419",
+      title: "Research Methodology",
+      time: "2:00 PM – 5:00 PM",
+      venue: "LT 1",
+      days: "25 days",
+    },
+  ];
+  return (
+    <div className="page-content exam-page">
+      <div className="page-title-row">
+        <div>
+          <p className="eyebrow">FIRST SEMESTER EXAMS</p>
+          <h2>Exam timetable</h2>
+          <p>28 October – 8 November 2024 · 4 papers</p>
+        </div>
+        <button className="secondary" onClick={() => setReady(false)}>
+          <Icon name="upload" size={16} /> Replace timetable
+        </button>
+      </div>
+      <div className="exam-alert">
+        <span>
+          <Icon name="bell" />
+        </span>
+        <div>
+          <strong>Your first exam is in 14 days</strong>
+          <p>CSC 411 · Artificial Intelligence · Monday, 28 October at 9:00 AM</p>
+        </div>
+        <button>Set reminder</button>
+      </div>
+      <div className="exam-layout">
+        <div className="exam-list">
+          <div className="list-label">
+            <p className="eyebrow">YOUR PAPERS</p>
+            <span>4 exams</span>
+          </div>
+          {exams.map((x, i) => (
+            <div className="exam-row" key={x.code}>
+              <div className="exam-date large">
+                <span>{x.month}</span>
+                <strong>{x.date}</strong>
+              </div>
+              <div className="exam-line" />
+              <div className="exam-details">
+                <span>{x.code}</span>
+                <h3>{x.title}</h3>
+                <div>
+                  <small>
+                    <Icon name="clock" size={15} />
+                    {x.time}
+                  </small>
+                  <small>
+                    <Icon name="pin" size={15} />
+                    {x.venue}
+                  </small>
+                </div>
+              </div>
+              <div className="days-away">
+                <strong>{x.days}</strong>
+                <span>away</span>
+              </div>
+              {i === 0 && <b className="next-badge">NEXT</b>}
+            </div>
+          ))}
+        </div>
+        <aside className="exam-calendar card">
+          <div className="calendar-head">
+            <button>←</button>
+            <strong>October 2024</strong>
+            <button>→</button>
+          </div>
+          <div className="calendar-grid">
+            {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+              <b key={`${d}${i}`}>{d}</b>
+            ))}
+            {Array.from({ length: 35 }, (_, i) => i - 1).map((d, i) => (
+              <span
+                key={i}
+                className={
+                  d === 28 || d === 31
+                    ? "exam-day"
+                    : d === 14
+                      ? "today-day"
+                      : d < 1 || d > 31
+                        ? "muted"
+                        : ""
+                }
+              >
+                {d > 0 && d <= 31 ? d : ""}
+              </span>
+            ))}
+          </div>
+          <div className="calendar-legend">
+            <span>
+              <i /> Exam day
+            </span>
+            <span>
+              <i /> Today
+            </span>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Notifications() {
+  const [enabled, setEnabled] = useState(true);
+  const [classTime, setClassTime] = useState("15 minutes before");
+  const [examTime, setExamTime] = useState("1 day before");
+  return (
+    <div className="page-content notifications-page">
+      <div className="page-title-row">
+        <div>
+          <p className="eyebrow">STAY IN THE LOOP</p>
+          <h2>Notifications</h2>
+          <p>Control how and when you receive reminders.</p>
+        </div>
+      </div>
+      <div className={`permission-card ${enabled ? "enabled" : ""}`}>
+        <span>
+          <Icon name="bell" size={25} />
+        </span>
+        <div>
+          <strong>Push notifications are {enabled ? "enabled" : "turned off"}</strong>
+          <p>
+            {enabled
+              ? "You’ll receive reminders even when the app is closed."
+              : "Enable notifications so you never miss an update."}
+          </p>
+        </div>
+        <button className={`toggle ${enabled ? "on" : ""}`} onClick={() => setEnabled(!enabled)}>
+          <i />
+        </button>
+      </div>
+      <div className="settings-grid">
+        <section className="settings-card">
+          <div className="settings-head">
+            <span className="orange-soft">
+              <Icon name="calendar" />
+            </span>
+            <div>
+              <h3>Class reminders</h3>
+              <p>Get a heads-up before each class.</p>
+            </div>
+            <button className="toggle on">
+              <i />
+            </button>
+          </div>
+          <label>
+            <span>Remind me</span>
+            <select value={classTime} onChange={(e) => setClassTime(e.target.value)}>
+              <option>15 minutes before</option>
+              <option>30 minutes before</option>
+              <option>1 hour before</option>
+            </select>
+          </label>
+          <label className="check-setting">
+            <span>
+              <i>
+                <Icon name="check" size={13} />
+              </i>
+              <div>
+                <strong>Room change alerts</strong>
+                <small>Notify me when a class venue changes.</small>
+              </div>
+            </span>
+          </label>
+        </section>
+        <section className="settings-card">
+          <div className="settings-head">
+            <span className="purple-soft">
+              <Icon name="exam" />
+            </span>
+            <div>
+              <h3>Exam reminders</h3>
+              <p>Stay prepared for upcoming papers.</p>
+            </div>
+            <button className="toggle on">
+              <i />
+            </button>
+          </div>
+          <label>
+            <span>First reminder</span>
+            <select value={examTime} onChange={(e) => setExamTime(e.target.value)}>
+              <option>1 day before</option>
+              <option>3 days before</option>
+              <option>1 week before</option>
+            </select>
+          </label>
+          <label className="check-setting">
+            <span>
+              <i>
+                <Icon name="check" size={13} />
+              </i>
+              <div>
+                <strong>Morning-of reminder</strong>
+                <small>Send an extra reminder at 7:00 AM.</small>
+              </div>
+            </span>
+          </label>
+        </section>
+      </div>
+      <section className="preview-section">
+        <div className="section-title">
+          <div>
+            <div>
+              <h3>Notification previews</h3>
+              <p>Here’s what your reminders will look like.</p>
+            </div>
+          </div>
+        </div>
+        <div className="notification-examples">
+          <div>
+            <span className="notif-logo">R</span>
+            <p>
+              <strong>Class starting soon</strong>
+              <b>now</b>
+              <span>CSC 411 starts in 15 minutes at Lecture Theatre 2.</span>
+            </p>
+          </div>
+          <div>
+            <span className="notif-logo blue">R</span>
+            <p>
+              <strong>Room change</strong>
+              <b>2h</b>
+              <span>CSC 413 has moved from LT 1 to ETF 04.</span>
+            </p>
+          </div>
+          <div>
+            <span className="notif-logo purple">R</span>
+            <p>
+              <strong>Exam tomorrow</strong>
+              <b>1d</b>
+              <span>CSC 411 is tomorrow at 9:00 AM in Main Hall.</span>
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Profile({ setView }: { setView: (v: View) => void }) {
+  return (
+    <div className="page-content profile-page">
+      <div className="page-title-row">
+        <div>
+          <p className="eyebrow">YOUR ACCOUNT</p>
+          <h2>Profile & settings</h2>
+          <p>Manage your student details and preferences.</p>
+        </div>
+      </div>
+      <div className="profile-layout">
+        <section className="profile-card">
+          <div className="profile-hero">
+            <div className="profile-avatar">TA</div>
+            <div>
+              <h3>Tobi Adebayo</h3>
+              <p>run/csc/21/1042 · tobi@run.edu.ng</p>
+            </div>
+            <button className="secondary">
+              <Icon name="edit" size={16} /> Edit
+            </button>
+          </div>
+          <div className="detail-grid">
+            <div>
+              <span>DEPARTMENT</span>
+              <strong>Computer Science</strong>
+            </div>
+            <div>
+              <span>PROGRAMME</span>
+              <strong>B.Sc. Computer Science</strong>
+            </div>
+            <div>
+              <span>CURRENT LEVEL</span>
+              <strong>400 Level</strong>
+            </div>
+            <div>
+              <span>SEMESTER</span>
+              <strong>First Semester</strong>
+            </div>
+          </div>
+          <button className="change-academic">
+            <Icon name="book" />
+            <span>
+              <strong>Academic profile</strong>
+              <small>Update your programme, level or semester</small>
+            </span>
+            <Icon name="chevron" />
+          </button>
+        </section>
+        <aside className="account-links">
+          <button>
+            <Icon name="lock" />
+            <span>
+              <strong>Password & security</strong>
+              <small>Update your password</small>
+            </span>
+            <Icon name="chevron" />
+          </button>
+          <button>
+            <Icon name="bell" />
+            <span>
+              <strong>Notification settings</strong>
+              <small>Manage your reminders</small>
+            </span>
+            <Icon name="chevron" />
+          </button>
+          <button className="danger" onClick={() => setView("register")}>
+            <Icon name="logout" />
+            <span>
+              <strong>Sign out</strong>
+              <small>Sign out of this account</small>
+            </span>
+          </button>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [view, setView] = useState<View>("home");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const title = useMemo(
+    () => navItems.find((n) => n.id === view)?.label || "Student Companion",
+    [view],
+  );
+  if (view === "register" || view === "signin") return <AuthScreen mode={view} setView={setView} />;
+  if (view === "setup") return <SetupScreen setView={setView} />;
+  return (
+    <div className="app-shell">
+      <Sidebar view={view} setView={setView} open={menuOpen} setOpen={setMenuOpen} />
+      {menuOpen && (
+        <button
+          className="menu-overlay"
+          onClick={() => setMenuOpen(false)}
+          aria-label="Close menu"
+        />
+      )}
+      <main className="main-area">
+        <AppHeader title={title} onMenu={() => setMenuOpen(true)} />
+        {view === "home" && <Home setView={setView} />}
+        {view === "courses" && <Courses setView={setView} />}
+        {view === "class" && <ClassTimetable />}
+        {view === "exam" && <ExamTimetable />}
+        {view === "notifications" && <Notifications />}
+        {view === "profile" && <Profile setView={setView} />}
+      </main>
+      <nav className="bottom-nav">
+        {navItems.slice(0, 5).map((item) => (
+          <button
+            key={item.id}
+            className={view === item.id ? "active" : ""}
+            onClick={() => setView(item.id)}
+          >
+            <Icon name={item.icon} size={20} />
+            <span>{item.label.replace(" Timetable", "")}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
