@@ -109,16 +109,19 @@ final class TimetableDocumentExtractor
                 $prepared,
             ]);
 
+            // Also OCR an inverted copy: this is useful for dark-mode timetable screenshots.
+            $inverted = $directory . '/inverted.png';
+            $this->runCommand(['convert', $prepared, '-negate', $inverted]);
             $attempts = [];
-            foreach ([6, 4, 11] as $pageMode) {
-                $attempt = $this->runCommand([
-                    'tesseract', $prepared, 'stdout',
-                    '-l', 'eng',
-                    '--oem', '1',
-                    '--psm', (string) $pageMode,
-                ], true);
-                if (trim($attempt) !== '') {
-                    $attempts[] = $attempt;
+            foreach ([$prepared, $inverted] as $candidate) {
+                foreach ([6, 4, 11] as $pageMode) {
+                    $attempt = $this->runCommand([
+                        'tesseract', $candidate, 'stdout',
+                        '-l', 'eng',
+                        '--oem', '1',
+                        '--psm', (string) $pageMode,
+                    ], true);
+                    if (trim($attempt) !== '') $attempts[] = $attempt;
                 }
             }
 
@@ -200,8 +203,32 @@ final class TimetableDocumentExtractor
             $line = trim(preg_replace('/[ \t]+/u', ' ', $rawLine) ?? $rawLine);
             if ($line === '') continue;
 
+            // Date-first four-column exam timetable: Date | Course | Time | Venue.
+            if (preg_match(
+                '/^((?:MON|TUE|WED|THU|FRI|SAT|SUN)[A-Z]*,?\\s+\\d{1,2}\\s+[A-Z]{3,9}(?:\\s+\\d{4})?)\\s+([A-Z]{2,8}\\s*\\d{3,4}[A-Z]?)\\s+(\\d{1,2}(?::\\d{2})?\\s*(?:AM|PM)\\s*[–—-]\\s*\\d{1,2}(?::\\d{2})?\\s*(?:AM|PM))\\s+(.+)$/i',
+                $line,
+                $tableMatch
+            )) {
+                $dateLabel = trim($tableMatch[1]);
+                preg_match('/^(MON|TUE|WED|THU|FRI|SAT|SUN)/i', $dateLabel, $weekdayMatch);
+                $weekday = strtoupper($weekdayMatch[1] ?? '');
+                $dayNames = ['MON'=>'Monday','TUE'=>'Tuesday','WED'=>'Wednesday','THU'=>'Thursday','FRI'=>'Friday','SAT'=>'Saturday','SUN'=>'Sunday'];
+                [$tableStart, $tableEnd] = $this->extractTimeRange($tableMatch[3]);
+                $entries[] = [
+                    'code' => strtoupper(preg_replace('/\\s+/', ' ', trim($tableMatch[2])) ?? trim($tableMatch[2])),
+                    'title' => '',
+                    'day' => $dayNames[$weekday] ?? '',
+                    'date' => preg_replace('/^(?:MON|TUE|WED|THU|FRI|SAT|SUN)[A-Z]*,?\\s+/i', '', $dateLabel) ?? $dateLabel,
+                    'startTime' => $tableStart,
+                    'endTime' => $tableEnd,
+                    'venue' => trim($tableMatch[4]),
+                    'rawLine' => trim($rawLine),
+                ];
+                continue;
+            }
+
             if (preg_match(self::DAY_PATTERN, $line, $dayMatch) && !preg_match(self::COURSE_CODE, $line)) {
-                $currentDay = ucfirst(strtolower($dayMatch[1]));
+                $currentDay = $this->normalizeDay($dayMatch[1]);
                 if (preg_match(self::DATE_PATTERN, $line, $dateMatch)) $currentDate = $dateMatch[1];
                 continue;
             }
@@ -228,7 +255,7 @@ final class TimetableDocumentExtractor
                 $cell = trim($cell);
                 if ($cell === '') continue;
                 if (preg_match(self::DAY_PATTERN, $cell, $match)) {
-                    $day = ucfirst(strtolower($match[1]));
+                    $day = $this->normalizeDay($match[1]);
                     continue;
                 }
                 if (preg_match(self::DATE_PATTERN, $cell, $match)) {
@@ -298,6 +325,12 @@ final class TimetableDocumentExtractor
         }
 
         return array_values(array_unique($entries, SORT_REGULAR));
+    }
+
+    private function normalizeDay(string $day): string
+    {
+        $key = strtoupper(substr($day, 0, 3));
+        return ['MON'=>'Monday','TUE'=>'Tuesday','WED'=>'Wednesday','THU'=>'Thursday','FRI'=>'Friday','SAT'=>'Saturday','SUN'=>'Sunday'][$key] ?? ucfirst(strtolower($day));
     }
 
     private function extractTimeRange(string $text): array
