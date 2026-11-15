@@ -4,7 +4,10 @@ import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
 import { env } from "../config/env";
 
-const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../migrations");
+const migrationsDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../migrations",
+);
 
 async function main() {
   const conn = await mysql.createConnection({

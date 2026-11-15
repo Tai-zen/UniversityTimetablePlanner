@@ -1,6 +1,11 @@
 import { Router } from "express";
 import type { RowDataPacket } from "mysql2/promise";
-import { courseFilterSchema, selectCoursesSchema, type Course, type MyCourses } from "@companion/shared";
+import {
+  courseFilterSchema,
+  selectCoursesSchema,
+  type Course,
+  type MyCourses,
+} from "@companion/shared";
 import { exec, query, withTransaction } from "../db/pool";
 import { requireAuth } from "../middleware/auth";
 import { asyncHandler, HttpError } from "../utils/http";
@@ -94,7 +99,9 @@ coursesRouter.put(
 
     const unknown = requested.filter((c) => !chosen.some((r) => r.code === c));
     if (unknown.length) {
-      throw new HttpError(400, "unknown_courses", "Some course codes do not exist", { codes: unknown });
+      throw new HttpError(400, "unknown_courses", "Some course codes do not exist", {
+        codes: unknown,
+      });
     }
 
     const ids = [...new Set([...compulsory, ...chosen].map((r) => r.id))];
@@ -102,7 +109,11 @@ coursesRouter.put(
     await withTransaction(async (conn) => {
       await exec("DELETE FROM user_courses WHERE user_id = ?", [req.userId], conn);
       if (ids.length) {
-        await exec("INSERT INTO user_courses (user_id, course_id) VALUES ?", [ids.map((id) => [req.userId, id])], conn);
+        await exec(
+          "INSERT INTO user_courses (user_id, course_id) VALUES ?",
+          [ids.map((id) => [req.userId, id])],
+          conn,
+        );
       }
     });
 

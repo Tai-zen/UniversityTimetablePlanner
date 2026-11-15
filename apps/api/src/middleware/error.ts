@@ -30,7 +30,9 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 
   // Malformed JSON body
   if (err?.type === "entity.parse.failed") {
-    res.status(400).json({ error: { code: "bad_json", message: "Request body is not valid JSON" } });
+    res
+      .status(400)
+      .json({ error: { code: "bad_json", message: "Request body is not valid JSON" } });
     return;
   }
 

@@ -60,19 +60,32 @@ authRouter.post(
           [input.name, input.email, input.studentId ?? null, passwordHash],
           conn,
         );
-        await exec("INSERT INTO notification_preferences (user_id) VALUES (?)", [result.insertId], conn);
+        await exec(
+          "INSERT INTO notification_preferences (user_id) VALUES (?)",
+          [result.insertId],
+          conn,
+        );
         return result.insertId;
       });
     } catch (err) {
       if (isDuplicateEntry(err)) {
-        throw new HttpError(409, "account_exists", "An account with that email or student ID already exists");
+        throw new HttpError(
+          409,
+          "account_exists",
+          "An account with that email or student ID already exists",
+        );
       }
       throw err;
     }
 
     const body: AuthResponse = {
       token: signToken(userId),
-      user: { id: userId, name: input.name, email: input.email, studentId: input.studentId ?? null },
+      user: {
+        id: userId,
+        name: input.name,
+        email: input.email,
+        studentId: input.studentId ?? null,
+      },
     };
     res.status(201).json(body);
   }),
@@ -88,7 +101,8 @@ authRouter.post(
     );
 
     const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
-    if (!user || !ok) throw new HttpError(401, "invalid_credentials", "Incorrect email/student ID or password");
+    if (!user || !ok)
+      throw new HttpError(401, "invalid_credentials", "Incorrect email/student ID or password");
 
     const body: AuthResponse = { token: signToken(user.id), user: toUser(user) };
     res.json(body);
@@ -151,7 +165,11 @@ authRouter.post(
         [sha256(token)],
         conn,
       );
-      await exec("UPDATE users SET password_hash = ? WHERE id = ?", [passwordHash, row.user_id], conn);
+      await exec(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        [passwordHash, row.user_id],
+        conn,
+      );
     });
 
     res.json({ message: "Password updated. You can now sign in." });

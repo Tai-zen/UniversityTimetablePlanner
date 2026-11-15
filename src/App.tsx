@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { AuthUser, Course, ProfileInput } from "@companion/shared";
+import * as api from "./api";
 
 type View =
   | "register"
@@ -177,19 +179,6 @@ function Icon({
   );
 }
 
-const compulsory = [
-  { code: "CSC 411", title: "Artificial Intelligence", units: 3, level: "400" },
-  { code: "CSC 413", title: "Computer Networks", units: 3, level: "400" },
-  { code: "CSC 415", title: "Compiler Construction", units: 3, level: "400" },
-  { code: "CSC 419", title: "Research Methodology", units: 2, level: "400" },
-];
-
-const electives = [
-  { code: "CSC 417", title: "Mobile Application Development", units: 3, level: "400" },
-  { code: "CSC 421", title: "Cloud Computing", units: 3, level: "400" },
-  { code: "CSC 309", title: "Human Computer Interaction", units: 2, level: "300" },
-];
-
 const schedule = [
   {
     day: "MON",
@@ -257,6 +246,14 @@ const navItems: { id: View; label: string; icon: IconName }[] = [
   { id: "profile", label: "Profile & Settings", icon: "user" },
 ];
 
+const errorMessage = (err: unknown) =>
+  err instanceof Error ? err.message : "Something went wrong. Please try again.";
+
+function greeting(now = new Date()) {
+  const h = now.getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
 function Logo({ light = false }: { light?: boolean }) {
   return (
     <div className="logo-wrap">
@@ -275,23 +272,56 @@ function Logo({ light = false }: { light?: boolean }) {
 function AuthScreen({
   mode,
   setView,
+  onAuthed,
 }: {
   mode: "register" | "signin";
   setView: (v: View) => void;
+  onAuthed: (user: AuthUser, mode: "register" | "signin") => void;
 }) {
   const [submitted, setSubmitted] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
   const [fields, setFields] = useState({ name: "", email: "", password: "", confirm: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [recoveryEmail, setRecoveryEmail] = useState("");
+  const [recoverySent, setRecoverySent] = useState(false);
   const update = (key: keyof typeof fields, value: string) =>
     setFields({ ...fields, [key]: value });
-  const submit = (e: React.FormEvent) => {
+  const minPassword = mode === "register" ? 8 : 1;
+  const passwordInvalid = submitted && fields.password.length < minPassword;
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
+    setError("");
     const valid =
       fields.email.trim() &&
-      fields.password.length >= 6 &&
+      fields.password.length >= minPassword &&
       (mode === "signin" || (fields.name.trim() && fields.password === fields.confirm));
-    if (valid) setView(mode === "register" ? "setup" : "home");
+    if (!valid) return;
+    setBusy(true);
+    try {
+      const user =
+        mode === "register"
+          ? await api.register(fields.name, fields.email, fields.password)
+          : await api.login(fields.email, fields.password);
+      onAuthed(user, mode);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const sendRecovery = async () => {
+    setError("");
+    setBusy(true);
+    try {
+      await api.forgotPassword(recoveryEmail);
+      setRecoverySent(true);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (showRecovery)
@@ -326,15 +356,34 @@ function AuthScreen({
             <p className="form-lead">Enter the email connected to your student account.</p>
             <label className="field">
               <span>Email address</span>
-              <input placeholder="you@run.edu.ng" type="email" />
+              <input
+                placeholder="you@run.edu.ng"
+                type="email"
+                value={recoveryEmail}
+                onChange={(e) => setRecoveryEmail(e.target.value)}
+              />
             </label>
-            <button className="primary wide" onClick={() => setShowRecovery(false)}>
-              Send recovery link <Icon name="arrow" size={18} />
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <button
+              className="primary wide"
+              disabled={busy || !recoveryEmail.trim()}
+              onClick={sendRecovery}
+            >
+              {busy ? "Sending..." : "Send recovery link"} <Icon name="arrow" size={18} />
             </button>
-            <div className="success-note">
-              <Icon name="check" size={18} />
-              <span>Reset instructions will be valid for 30 minutes.</span>
-            </div>
+            {recoverySent && (
+              <div className="success-note">
+                <Icon name="check" size={18} />
+                <span>
+                  If that email is registered, a reset link is on its way. It is valid for 30
+                  minutes.
+                </span>
+              </div>
+            )}
           </div>
         </section>
       </div>
@@ -400,7 +449,7 @@ function AuthScreen({
             </label>
           )}
           <label className={`field ${submitted && !fields.email ? "invalid" : ""}`}>
-            <span>Email or student ID</span>
+            <span>{mode === "register" ? "Email address" : "Email or student ID"}</span>
             <input
               value={fields.email}
               onChange={(e) => update("email", e.target.value)}
@@ -408,16 +457,20 @@ function AuthScreen({
             />
             {submitted && !fields.email && <small>Enter your email or student ID.</small>}
           </label>
-          <label className={`field ${submitted && fields.password.length < 6 ? "invalid" : ""}`}>
+          <label className={`field ${passwordInvalid ? "invalid" : ""}`}>
             <span>Password</span>
             <input
               value={fields.password}
               onChange={(e) => update("password", e.target.value)}
-              placeholder="At least 6 characters"
+              placeholder={mode === "register" ? "At least 8 characters" : "Your password"}
               type="password"
             />
-            {submitted && fields.password.length < 6 && (
-              <small>Password must be at least 6 characters.</small>
+            {passwordInvalid && (
+              <small>
+                {mode === "register"
+                  ? "Password must be at least 8 characters."
+                  : "Enter your password."}
+              </small>
             )}
           </label>
           {mode === "register" && (
@@ -441,8 +494,14 @@ function AuthScreen({
               Forgot password?
             </button>
           )}
-          <button className="primary wide" type="submit">
-            {mode === "register" ? "Create account" : "Sign in"} <Icon name="arrow" size={18} />
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button className="primary wide" type="submit" disabled={busy}>
+            {busy ? "Please wait..." : mode === "register" ? "Create account" : "Sign in"}{" "}
+            <Icon name="arrow" size={18} />
           </button>
           <div className="divider">
             <span>or continue with</span>
@@ -465,14 +524,41 @@ function AuthScreen({
   );
 }
 
-function SetupScreen({ setView }: { setView: (v: View) => void }) {
+function SetupScreen({
+  setView,
+  onSaved,
+}: {
+  setView: (v: View) => void;
+  onSaved: (p: ProfileInput) => void;
+}) {
   const [step, setStep] = useState(1);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [selected, setSelected] = useState({
     department: "Computer Science",
     programme: "B.Sc. Computer Science",
     level: "400 Level",
     semester: "First Semester",
   });
+  const save = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      const saved = await api.saveProfile({
+        department: selected.department,
+        programme: selected.programme,
+        level: api.parseLevel(selected.level),
+        semester: api.parseSemester(selected.semester),
+        academicSession: api.currentSession(),
+      });
+      onSaved(saved);
+      setView("courses");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
   const options =
     step === 1
       ? {
@@ -595,12 +681,17 @@ function SetupScreen({ setView }: { setView: (v: View) => void }) {
               </div>
               <Icon name="check" className="green" />
             </div>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
             <div className="setup-actions">
               <button className="secondary" onClick={() => setStep(1)}>
                 Back
               </button>
-              <button className="primary" onClick={() => setView("courses")}>
-                Find my courses <Icon name="arrow" size={18} />
+              <button className="primary" onClick={save} disabled={saving}>
+                {saving ? "Saving..." : "Find my courses"} <Icon name="arrow" size={18} />
               </button>
             </div>
           </>
@@ -615,11 +706,17 @@ function Sidebar({
   setView,
   open,
   setOpen,
+  user,
+  profile,
+  onSignOut,
 }: {
   view: View;
   setView: (v: View) => void;
   open: boolean;
   setOpen: (v: boolean) => void;
+  user: AuthUser;
+  profile: ProfileInput | null;
+  onSignOut: () => void;
 }) {
   return (
     <aside className={`sidebar ${open ? "open" : ""}`}>
@@ -630,8 +727,8 @@ function Sidebar({
         </button>
       </div>
       <div className="semester-chip">
-        <span>2024/2025</span>
-        <strong>First Semester</strong>
+        <span>{profile?.academicSession ?? api.currentSession()}</span>
+        <strong>{api.semesterLabel(profile?.semester ?? "first")}</strong>
       </div>
       <nav>
         {navItems.map((item) => (
@@ -650,15 +747,15 @@ function Sidebar({
         ))}
       </nav>
       <div className="sidebar-footer">
-        <button onClick={() => setView("register")}>
+        <button onClick={onSignOut}>
           <Icon name="logout" size={18} />
           Sign out
         </button>
         <div className="mini-profile">
-          <div className="avatar">TA</div>
+          <div className="avatar">{api.initials(user.name)}</div>
           <div>
-            <strong>Tobi Adebayo</strong>
-            <span>CSC · 400 Level</span>
+            <strong>{user.name}</strong>
+            <span>{profile ? `${profile.level} Level` : "Profile not set up"}</span>
           </div>
           <Icon name="chevron" size={16} />
         </div>
@@ -667,7 +764,15 @@ function Sidebar({
   );
 }
 
-function AppHeader({ title, onMenu }: { title: string; onMenu: () => void }) {
+function AppHeader({
+  title,
+  onMenu,
+  initials,
+}: {
+  title: string;
+  onMenu: () => void;
+  initials: string;
+}) {
   return (
     <header className="app-header">
       <button className="menu-button" onClick={onMenu}>
@@ -684,19 +789,21 @@ function AppHeader({ title, onMenu }: { title: string; onMenu: () => void }) {
         <button className="icon-button has-dot">
           <Icon name="bell" />
         </button>
-        <div className="avatar">TA</div>
+        <div className="avatar">{initials}</div>
       </div>
     </header>
   );
 }
 
-function Home({ setView }: { setView: (v: View) => void }) {
+function Home({ setView, user }: { setView: (v: View) => void; user: AuthUser }) {
   return (
     <div className="page-content home-page">
       <section className="welcome-row">
         <div>
           <p className="eyebrow">MONDAY, 14 OCTOBER</p>
-          <h2>Good morning, Tobi.</h2>
+          <h2>
+            {greeting()}, {user.name.split(/\s+/)[0]}.
+          </h2>
           <p>
             You have <strong>2 classes</strong> today. Here’s what’s ahead.
           </p>
@@ -856,14 +963,21 @@ function CourseRow({
   locked,
   onToggle,
 }: {
-  course: (typeof compulsory)[number];
+  course: Course;
   selected: boolean;
   locked?: boolean;
   onToggle?: () => void;
 }) {
   return (
     <div className={`course-row ${selected ? "selected" : ""}`}>
-      <button className="course-check" disabled={locked} onClick={onToggle}>
+      <button
+        className="course-check"
+        disabled={locked}
+        onClick={onToggle}
+        aria-label={
+          locked ? `${course.code} is required` : `${selected ? "Remove" : "Add"} ${course.code}`
+        }
+      >
         {locked ? (
           <Icon name="lock" size={14} />
         ) : selected ? (
@@ -888,44 +1002,130 @@ function CourseRow({
   );
 }
 
-function Courses({ setView }: { setView: (v: View) => void }) {
-  const [selected, setSelected] = useState(["CSC 417"]);
+function Courses({
+  setView,
+  profile,
+}: {
+  setView: (v: View) => void;
+  profile: ProfileInput | null;
+}) {
+  const [catalogue, setCatalogue] = useState<Course[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
   const [tab, setTab] = useState<"select" | "review">("select");
-  const total =
-    compulsory.reduce((s, c) => s + c.units, 0) +
-    electives.filter((c) => selected.includes(c.code)).reduce((s, c) => s + c.units, 0);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([api.listCourses(), api.myCourses()])
+      .then(([all, mine]) => {
+        if (cancelled) return;
+        setCatalogue(all);
+        setSelected(mine.courses.filter((c) => c.type === "elective").map((c) => c.code));
+        setError("");
+        setStatus("ready");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(errorMessage(err));
+        setStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const reload = () => {
+    setStatus("loading");
+    setReloadKey((k) => k + 1);
+  };
+  const compulsory = catalogue.filter((c) => c.type === "compulsory");
+  const electives = catalogue.filter((c) => c.type === "elective");
+  const chosen = electives.filter((c) => selected.includes(c.code));
+  const reviewList = [...compulsory, ...chosen];
+  const total = reviewList.reduce((sum, c) => sum + c.units, 0);
   const toggle = (code: string) =>
     setSelected(selected.includes(code) ? selected.filter((c) => c !== code) : [...selected, code]);
+  const save = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      await api.saveCourses(selected);
+      setView("home");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const titleRow = (
+    <div className="page-title-row">
+      <div>
+        <p className="eyebrow">
+          {profile
+            ? `${profile.academicSession} · ${profile.semester.toUpperCase()} SEMESTER`
+            : "COURSE REGISTRATION"}
+        </p>
+        <h2>Choose your courses</h2>
+        <p>
+          {profile
+            ? `${profile.department} · ${profile.level} Level`
+            : "Academic profile not set up"}
+        </p>
+      </div>
+      <button className="secondary" onClick={() => setView("setup")}>
+        <Icon name="edit" size={16} /> Edit profile
+      </button>
+    </div>
+  );
+
+  if (status !== "ready")
+    return (
+      <div className="page-content courses-page">
+        {titleRow}
+        {status === "loading" ? (
+          <p className="form-lead" role="status">
+            Loading your courses...
+          </p>
+        ) : (
+          <div>
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+            <button className="secondary" onClick={reload}>
+              Try again
+            </button>
+          </div>
+        )}
+      </div>
+    );
+
   return (
     <div className="page-content courses-page">
-      <div className="page-title-row">
-        <div>
-          <p className="eyebrow">2024/2025 · FIRST SEMESTER</p>
-          <h2>Choose your courses</h2>
-          <p>Computer Science · 400 Level</p>
-        </div>
-        <button className="secondary">
-          <Icon name="edit" size={16} /> Edit profile
-        </button>
-      </div>
+      {titleRow}
       <div className="import-status">
         <span>
           <Icon name="check" />
         </span>
         <div>
-          <strong>Curriculum imported successfully</strong>
-          <p>
-            Courses were matched from the Redeemer’s University curriculum. Last synced just now.
-          </p>
+          <strong>
+            {catalogue.length
+              ? `${catalogue.length} courses found for your programme`
+              : "No courses found for your programme yet"}
+          </strong>
+          <p>Courses are matched to your department, level and semester.</p>
         </div>
-        <button>Import again</button>
+        <button onClick={reload}>Refresh</button>
       </div>
       <div className="course-tabs">
         <button className={tab === "select" ? "active" : ""} onClick={() => setTab("select")}>
           Select courses
         </button>
         <button className={tab === "review" ? "active" : ""} onClick={() => setTab("review")}>
-          Review selection <span>{compulsory.length + selected.length}</span>
+          Review selection <span>{reviewList.length}</span>
         </button>
       </div>
       {tab === "select" ? (
@@ -960,7 +1160,7 @@ function Courses({ setView }: { setView: (v: View) => void }) {
                   <p>Choose courses that fit your interests and unit limit.</p>
                 </div>
               </div>
-              <span>{selected.length} selected</span>
+              <span>{chosen.length} selected</span>
             </div>
             <div className="course-list">
               {electives.map((c) => (
@@ -992,10 +1192,10 @@ function Courses({ setView }: { setView: (v: View) => void }) {
             </span>
             <div>
               <h3>Your course selection is ready</h3>
-              <p>Review your {compulsory.length + selected.length} courses before continuing.</p>
+              <p>Review your {reviewList.length} courses before continuing.</p>
             </div>
           </div>
-          {[...compulsory, ...electives.filter((c) => selected.includes(c.code))].map((c) => (
+          {reviewList.map((c) => (
             <div className="review-line" key={c.code}>
               <span>{c.code}</span>
               <strong>{c.title}</strong>
@@ -1004,14 +1204,19 @@ function Courses({ setView }: { setView: (v: View) => void }) {
           ))}
         </section>
       )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="course-footer">
         <div>
           <span>TOTAL UNITS</span>
           <strong>{total}</strong>
           <small>Recommended: 15–24 units</small>
         </div>
-        <button className="primary" onClick={() => setView("home")}>
-          Save & continue <Icon name="arrow" size={18} />
+        <button className="primary" onClick={save} disabled={saving}>
+          {saving ? "Saving..." : "Save & continue"} <Icon name="arrow" size={18} />
         </button>
       </div>
     </div>
@@ -1528,7 +1733,15 @@ function Notifications() {
   );
 }
 
-function Profile({ setView }: { setView: (v: View) => void }) {
+function Profile({
+  user,
+  profile,
+  onSignOut,
+}: {
+  user: AuthUser;
+  profile: ProfileInput | null;
+  onSignOut: () => void;
+}) {
   return (
     <div className="page-content profile-page">
       <div className="page-title-row">
@@ -1541,10 +1754,13 @@ function Profile({ setView }: { setView: (v: View) => void }) {
       <div className="profile-layout">
         <section className="profile-card">
           <div className="profile-hero">
-            <div className="profile-avatar">TA</div>
+            <div className="profile-avatar">{api.initials(user.name)}</div>
             <div>
-              <h3>Tobi Adebayo</h3>
-              <p>run/csc/21/1042 · tobi@run.edu.ng</p>
+              <h3>{user.name}</h3>
+              <p>
+                {user.studentId ? `${user.studentId} · ` : ""}
+                {user.email}
+              </p>
             </div>
             <button className="secondary">
               <Icon name="edit" size={16} /> Edit
@@ -1553,19 +1769,19 @@ function Profile({ setView }: { setView: (v: View) => void }) {
           <div className="detail-grid">
             <div>
               <span>DEPARTMENT</span>
-              <strong>Computer Science</strong>
+              <strong>{profile?.department ?? "—"}</strong>
             </div>
             <div>
               <span>PROGRAMME</span>
-              <strong>B.Sc. Computer Science</strong>
+              <strong>{profile?.programme ?? "—"}</strong>
             </div>
             <div>
               <span>CURRENT LEVEL</span>
-              <strong>400 Level</strong>
+              <strong>{profile ? `${profile.level} Level` : "—"}</strong>
             </div>
             <div>
               <span>SEMESTER</span>
-              <strong>First Semester</strong>
+              <strong>{profile ? api.semesterLabel(profile.semester) : "—"}</strong>
             </div>
           </div>
           <button className="change-academic">
@@ -1594,7 +1810,7 @@ function Profile({ setView }: { setView: (v: View) => void }) {
             </span>
             <Icon name="chevron" />
           </button>
-          <button className="danger" onClick={() => setView("register")}>
+          <button className="danger" onClick={onSignOut}>
             <Icon name="logout" />
             <span>
               <strong>Sign out</strong>
@@ -1608,17 +1824,91 @@ function Profile({ setView }: { setView: (v: View) => void }) {
 }
 
 export default function App() {
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>("signin");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [profile, setProfile] = useState<ProfileInput | null>(null);
+  const [booting, setBooting] = useState(() => api.tokenStore.get() !== null);
   const title = useMemo(
     () => navItems.find((n) => n.id === view)?.label || "Student Companion",
     [view],
   );
-  if (view === "register" || view === "signin") return <AuthScreen mode={view} setView={setView} />;
-  if (view === "setup") return <SetupScreen setView={setView} />;
+
+  // Restore the session from a saved token.
+  useEffect(() => {
+    if (api.tokenStore.get() === null) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const u = await api.me();
+        const p = await api.getProfile();
+        if (cancelled) return;
+        setUser(u);
+        setProfile(p);
+        setView(p ? "home" : "setup");
+      } catch (err) {
+        if (err instanceof api.ApiError && err.status === 401) api.tokenStore.clear();
+      } finally {
+        if (!cancelled) setBooting(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleAuthed = async (u: AuthUser, mode: "register" | "signin") => {
+    setUser(u);
+    if (mode === "register") {
+      setProfile(null);
+      setView("setup");
+      return;
+    }
+    try {
+      const p = await api.getProfile();
+      setProfile(p);
+      setView(p ? "home" : "setup");
+    } catch {
+      setView("home");
+    }
+  };
+
+  const signOut = () => {
+    api.tokenStore.clear();
+    setUser(null);
+    setProfile(null);
+    setMenuOpen(false);
+    setView("signin");
+  };
+
+  if (booting)
+    return (
+      <div className="setup-page">
+        <main className="setup-main" role="status">
+          <p>Loading...</p>
+        </main>
+      </div>
+    );
+  if (!user || view === "register" || view === "signin")
+    return (
+      <AuthScreen
+        mode={view === "register" ? "register" : "signin"}
+        setView={setView}
+        onAuthed={handleAuthed}
+      />
+    );
+  if (view === "setup") return <SetupScreen setView={setView} onSaved={setProfile} />;
   return (
     <div className="app-shell">
-      <Sidebar view={view} setView={setView} open={menuOpen} setOpen={setMenuOpen} />
+      <Sidebar
+        view={view}
+        setView={setView}
+        open={menuOpen}
+        setOpen={setMenuOpen}
+        user={user}
+        profile={profile}
+        onSignOut={signOut}
+      />
       {menuOpen && (
         <button
           className="menu-overlay"
@@ -1627,13 +1917,17 @@ export default function App() {
         />
       )}
       <main className="main-area">
-        <AppHeader title={title} onMenu={() => setMenuOpen(true)} />
-        {view === "home" && <Home setView={setView} />}
-        {view === "courses" && <Courses setView={setView} />}
+        <AppHeader
+          title={title}
+          onMenu={() => setMenuOpen(true)}
+          initials={api.initials(user.name)}
+        />
+        {view === "home" && <Home setView={setView} user={user} />}
+        {view === "courses" && <Courses setView={setView} profile={profile} />}
         {view === "class" && <ClassTimetable />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
-        {view === "profile" && <Profile setView={setView} />}
+        {view === "profile" && <Profile user={user} profile={profile} onSignOut={signOut} />}
       </main>
       <nav className="bottom-nav">
         {navItems.slice(0, 5).map((item) => (

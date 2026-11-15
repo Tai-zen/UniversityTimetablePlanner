@@ -31,7 +31,9 @@ const toPrefs = (r: PrefsRow): NotificationPrefs => ({
 async function load(userId: number): Promise<NotificationPrefs> {
   // Row is created at registration; recreate with defaults if it's ever missing.
   await exec("INSERT IGNORE INTO notification_preferences (user_id) VALUES (?)", [userId]);
-  const [row] = await query<PrefsRow>("SELECT * FROM notification_preferences WHERE user_id = ?", [userId]);
+  const [row] = await query<PrefsRow>("SELECT * FROM notification_preferences WHERE user_id = ?", [
+    userId,
+  ]);
   return toPrefs(row);
 }
 

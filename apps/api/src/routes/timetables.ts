@@ -25,9 +25,14 @@ async function registeredCourseIds(userId: number, codes: string[]): Promise<Map
   const map = new Map<string, number>(rows.map((r) => [r.code as string, r.id as number]));
   const missing = unique.filter((c) => !map.has(c));
   if (missing.length) {
-    throw new HttpError(400, "course_not_registered", "These courses are not in your registered courses", {
-      codes: missing,
-    });
+    throw new HttpError(
+      400,
+      "course_not_registered",
+      "These courses are not in your registered courses",
+      {
+        codes: missing,
+      },
+    );
   }
   return map;
 }
@@ -74,14 +79,27 @@ timetablesRouter.put(
   "/class",
   asyncHandler(async (req, res) => {
     const { entries } = replaceClassTimetableSchema.parse(req.body);
-    const ids = await registeredCourseIds(req.userId, entries.map((e) => e.courseCode));
+    const ids = await registeredCourseIds(
+      req.userId,
+      entries.map((e) => e.courseCode),
+    );
 
     await withTransaction(async (conn) => {
       await exec("DELETE FROM class_slots WHERE user_id = ?", [req.userId], conn);
       if (entries.length) {
         await exec(
           "INSERT INTO class_slots (user_id, course_id, day, start_time, end_time, venue, lecturer) VALUES ?",
-          [entries.map((e) => [req.userId, ids.get(e.courseCode), e.day, e.startTime, e.endTime, e.venue, e.lecturer ?? null])],
+          [
+            entries.map((e) => [
+              req.userId,
+              ids.get(e.courseCode),
+              e.day,
+              e.startTime,
+              e.endTime,
+              e.venue,
+              e.lecturer ?? null,
+            ]),
+          ],
           conn,
         );
       }
@@ -142,7 +160,16 @@ timetablesRouter.put(
       if (entries.length) {
         await exec(
           "INSERT INTO exam_entries (user_id, course_id, exam_date, start_time, end_time, venue) VALUES ?",
-          [entries.map((e) => [req.userId, ids.get(e.courseCode), e.examDate, e.startTime, e.endTime, e.venue])],
+          [
+            entries.map((e) => [
+              req.userId,
+              ids.get(e.courseCode),
+              e.examDate,
+              e.startTime,
+              e.endTime,
+              e.venue,
+            ]),
+          ],
           conn,
         );
       }

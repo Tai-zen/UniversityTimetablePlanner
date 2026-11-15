@@ -1,4 +1,8 @@
-import mysql, { type PoolConnection, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
+import mysql, {
+  type PoolConnection,
+  type ResultSetHeader,
+  type RowDataPacket,
+} from "mysql2/promise";
 import { env } from "../config/env";
 
 export const pool = mysql.createPool({
@@ -51,5 +55,7 @@ export async function withTransaction<T>(fn: (conn: PoolConnection) => Promise<T
 }
 
 export function isDuplicateEntry(err: unknown): boolean {
-  return typeof err === "object" && err !== null && (err as { code?: string }).code === "ER_DUP_ENTRY";
+  return (
+    typeof err === "object" && err !== null && (err as { code?: string }).code === "ER_DUP_ENTRY"
+  );
 }

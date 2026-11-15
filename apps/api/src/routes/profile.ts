@@ -36,7 +36,8 @@ profileRouter.get(
   "/",
   asyncHandler(async (req, res) => {
     const profile = await getProfile(req.userId);
-    if (!profile) throw new HttpError(404, "profile_not_set", "Academic profile has not been set up yet");
+    if (!profile)
+      throw new HttpError(404, "profile_not_set", "Academic profile has not been set up yet");
     res.json(profile);
   }),
 );

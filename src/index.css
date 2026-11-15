@@ -394,6 +394,21 @@ button {
 .mobile-auth-brand {
   display: none;
 }
+.form-error {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #fff4f2;
+  border: 1px solid #f1d2cc;
+  color: #b3382c;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
 
 /* Profile setup */
 .setup-page {
