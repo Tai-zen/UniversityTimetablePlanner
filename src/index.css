@@ -2758,3 +2758,33 @@ button {
   overflow-wrap: anywhere;
   font-size: 0.82rem;
 }
+
+
+/* Timetable actions */
+.timetable-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.timetable-actions .danger {
+  color: #b42318;
+  border-color: #f2c7c4;
+}
+.timetable-actions .danger:hover:not(:disabled) {
+  background: #fff1f0;
+}
+.timetable-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+@media (max-width: 640px) {
+  .timetable-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .timetable-actions button {
+    flex: 1;
+  }
+}
