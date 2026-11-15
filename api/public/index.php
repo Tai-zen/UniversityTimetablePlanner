@@ -31,7 +31,7 @@ if ($origin !== '') {
     header('Vary: Origin');
 }
 
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Admin-Key');
 header('Access-Control-Max-Age: 86400');
 
@@ -50,7 +50,8 @@ try {
 
     $studentEndpoint =
         ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable'], true))
-        || ($method === 'POST' && in_array($path, ['/api/curriculum', '/api/timetable/import'], true));
+        || ($method === 'POST' && in_array($path, ['/api/curriculum', '/api/timetable/import'], true))
+        || ($method === 'DELETE' && $path === '/api/timetable');
 
     $authenticatedUserId = $studentEndpoint ? requireSupabaseUser() : null;
 
@@ -104,6 +105,15 @@ try {
             respond(400, ['error' => 'Timetable type must be class or exam.']);
         }
         respond(200, ['import' => $timetableRepository->getLatest((string) $authenticatedUserId, $type)]);
+    }
+
+    if ($method === 'DELETE' && $path === '/api/timetable') {
+        $type = $_GET['type'] ?? '';
+        if (!in_array($type, ['class', 'exam'], true)) {
+            respond(400, ['error' => 'Timetable type must be class or exam.']);
+        }
+        $timetableRepository->delete((string) $authenticatedUserId, $type);
+        respond(200, ['message' => 'The timetable has been deleted.']);
     }
 
     if ($method === 'POST' && $path === '/api/timetable/import') {
