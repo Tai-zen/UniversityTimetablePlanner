@@ -14,10 +14,8 @@ final class CurriculumService
     public function getOptions(bool $force = false): array
     {
         $cached = $this->repository->getOptions();
-        $hours = max(1, Config::int('PROGRAMME_OPTIONS_CACHE_HOURS', 24));
-
-        if (!$force && $cached && $this->isFresh($cached['updatedAt'], $hours * 3600)) {
-            return $cached + ['source' => 'cache', 'stale' => false];
+        if (!$force && $cached) {
+            return $cached + ['source' => 'database', 'stale' => false];
         }
 
         try {
