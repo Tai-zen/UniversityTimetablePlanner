@@ -39,16 +39,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
 }
 
 try {
-    $repository = new CurriculumRepository(Database::connection());
-    $service = new CurriculumService($repository, new PortalClient(), new CurriculumParser());
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-    $body = json_decode(file_get_contents('php://input') ?: '{}', true);
-    if (!is_array($body)) $body = [];
 
+    // Keep the health endpoint available even before database credentials are configured.
     if ($method === 'GET' && $path === '/api/health') {
         respond(200, ['status' => 'ok', 'service' => 'RUN curriculum API']);
     }
+
+    $repository = new CurriculumRepository(Database::connection());
+    $service = new CurriculumService($repository, new PortalClient(), new CurriculumParser());
+    $body = json_decode(file_get_contents('php://input') ?: '{}', true);
+    if (!is_array($body)) $body = [];
 
     if ($method === 'GET' && $path === '/api/curriculum/options') {
         respond(200, $service->getOptions());
