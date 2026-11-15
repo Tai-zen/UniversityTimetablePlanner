@@ -414,10 +414,10 @@ function AuthScreen({
         <div className="grid-art" />
       </section>
       <section className="auth-form-panel">
-        <div className="mobile-auth-brand">
-          <Logo />
-        </div>
         <form className="auth-form" onSubmit={submit}>
+          <div className="mobile-auth-brand">
+            <Logo />
+          </div>
           <div className="eyebrow">
             {mode === "register" ? "LET’S GET STARTED" : "WELCOME BACK"}
           </div>
