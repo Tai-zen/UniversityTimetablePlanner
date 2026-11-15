@@ -488,6 +488,20 @@ function SetupScreen({ setView }: { setView: (v: View) => void }) {
       .catch((err: Error) => setError(err.message)).finally(() => setLoading(false));
   }, []);
   const departments = ["Computer Science", "Information Technology", "Mass Communication", "Accounting", "Biochemistry", "Political Science", "Nursing Science"];
+  const departmentTerms: Record<string, string> = {
+    "Computer Science": "COMPUTER SCIENCE",
+    "Information Technology": "INFORMATION TECHNOLOGY",
+    "Mass Communication": "MASS COMM",
+    Accounting: "ACCOUNTING",
+    Biochemistry: "BIOCHEMISTRY",
+    "Political Science": "POLITICAL SCIENCE",
+    "Nursing Science": "NURSING SCIENCE",
+  };
+  const chooseDepartment = (item: string) => {
+    setDepartment(item);
+    const match = programmes.find((option) => option.label.toUpperCase().includes(departmentTerms[item]));
+    if (match) setProgramme(match.value);
+  };
   const chosen = programmes.find((item) => item.value === programme);
   const continueToCourses = () => {
     if (!programme || !level) { setError("Select a programme and level first."); return; }
@@ -503,7 +517,7 @@ function SetupScreen({ setView }: { setView: (v: View) => void }) {
         <h2>{step === 1 ? "What’s your department?" : "Complete your academic profile"}</h2>
         <p>{step === 1 ? "This helps us find the right curriculum for you." : "Programme and level options are loaded directly from the university portal."}</p>
         {step === 1 ? <>
-          <div className="selection-grid">{departments.map((item) => <button key={item} className={`selection-card ${department === item ? "selected" : ""}`} onClick={() => setDepartment(item)}><span className="selection-icon">{item.slice(0,2).toUpperCase()}</span><strong>{item}</strong>{department === item && <i><Icon name="check" size={14} /></i>}</button>)}</div>
+          <div className="selection-grid">{departments.map((item) => <button key={item} className={`selection-card ${department === item ? "selected" : ""}`} onClick={() => chooseDepartment(item)}><span className="selection-icon">{item.slice(0,2).toUpperCase()}</span><strong>{item}</strong>{department === item && <i><Icon name="check" size={14} /></i>}</button>)}</div>
           <button className="primary setup-next" onClick={() => setStep(2)}>Continue <Icon name="arrow" size={18} /></button>
         </> : <>
           {loading ? <p>Connecting to the university portal and loading its programme list…</p> : <div className="setup-fields">
