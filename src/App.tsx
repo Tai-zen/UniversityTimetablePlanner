@@ -17,6 +17,47 @@ type View =
 type PortalOption = { value: string; label: string };
 type CurriculumCourse = { code: string; title: string; units: number; level: string; semester: string; category: "COMPULSORY" | "ELECTIVE" };
 type CurriculumResponse = { programme: string; level: string; courses: CurriculumCourse[]; updatedAt: string; source: "portal" | "cache"; stale: boolean; warning?: string };
+
+const FACULTY_DICTIONARY: Record<string, string[]> = {
+  "Faculty of Basic Medical Sciences": [
+    "Biochemistry", "Human Anatomy", "Human Physiology", "Public Health", "Nursing Science", "Physiotherapy", "Medical Laboratory Science",
+  ],
+  "Faculty of Engineering": [
+    "Civil Engineering", "Computer Engineering", "Electrical & Electronic Engineering", "Mechanical Engineering",
+  ],
+  "Faculty of Built Environment Studies": [
+    "Architecture", "Building Technology", "Estate Management", "Quantity Surveying", "Urban & Regional Planning",
+  ],
+  "Faculty of Humanities": [
+    "Christian Religious Studies", "English", "French", "History & International Studies", "Philosophy", "Theatre Arts",
+  ],
+  "Faculty of Law": ["Law"],
+  "Faculty of Management Sciences": [
+    "Accounting", "Banking & Finance", "Business Administration", "Public Administration", "Hospitality & Tourism Management", "Insurance", "Marketing", "Transport Management", "Actuarial Science",
+  ],
+  "Faculty of Natural Sciences": [
+    "Environmental Management & Toxicology", "Geology", "Industrial Chemistry", "Industrial Mathematics", "Industrial Mathematics and Computer Science", "Microbiology", "Petroleum Chemistry", "Physics with Electronics", "Statistics", "Statistics & Data Science",
+  ],
+  "Faculty of Social Sciences": [
+    "Economics", "Mass Communication", "Political Science", "Psychology", "Sociology", "Social Work",
+  ],
+  "Faculty of Computing and Digital Technology": [
+    "Computer Science", "Cyber Security", "Information Technology",
+  ],
+};
+
+const APPROVED_LEVELS = ["100", "200", "300", "400", "500", "600"] as const;
+
+function normalizeAcademicName(value: string): string {
+  return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function findFaculty(department: string): string {
+  return Object.entries(FACULTY_DICTIONARY).find(([, departments]) =>
+    departments.some((item) => normalizeAcademicName(item) === normalizeAcademicName(department))
+  )?.[0] || "";
+}
+
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 async function curriculumRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession();
@@ -563,71 +604,144 @@ function PasswordResetScreen({ onComplete }: { onComplete: () => void }) {
 }
 
 function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => void; userId: string; onSignOut: () => void }) {
-  const [step, setStep] = useState(1);
   const [department, setDepartment] = useState("Computer Science");
+  const [faculty, setFaculty] = useState(findFaculty("Computer Science"));
   const [programmes, setProgrammes] = useState<PortalOption[]>([]);
-  const [levels, setLevels] = useState<PortalOption[]>([]);
   const [programme, setProgramme] = useState("");
   const [level, setLevel] = useState("300");
   const [semester, setSemester] = useState("FIRST SEMESTER");
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
+
   useEffect(() => {
-    curriculumRequest<{programmes:PortalOption[];levels:PortalOption[];stale:boolean;warning?:string}>("/options")
-      .then((data) => {
-        setProgrammes(data.programmes); setLevels(data.levels);
-        setProgramme(data.programmes.find((item) => item.value === "CMP")?.value || data.programmes[0]?.value || "");
-        setLevel(data.levels.find((item) => item.value === "300")?.value || data.levels[0]?.value || "");
-        setWarning(data.warning || (data.stale ? "Using saved portal options because the portal is unavailable." : ""));
-      })
-      .catch((err: Error) => setError(err.message)).finally(() => setLoading(false));
-  }, []);
-  const departments = ["Computer Science", "Information Technology", "Mass Communication", "Accounting", "Biochemistry", "Political Science", "Nursing Science"];
-  const departmentTerms: Record<string, string> = {
-    "Computer Science": "COMPUTER SCIENCE",
-    "Information Technology": "INFORMATION TECHNOLOGY",
-    "Mass Communication": "MASS COMM",
-    Accounting: "ACCOUNTING",
-    Biochemistry: "BIOCHEMISTRY",
-    "Political Science": "POLITICAL SCIENCE",
-    "Nursing Science": "NURSING SCIENCE",
-  };
-  const chooseDepartment = (item: string) => {
-    setDepartment(item);
-    const match = programmes.find((option) => option.label.toUpperCase().includes(departmentTerms[item]));
+    let active = true;
+    Promise.all([
+      curriculumRequest<{programmes:PortalOption[];stale:boolean;warning?:string}>("/options"),
+      supabase.from("student_profiles").select("faculty, department, programme, programme_label, level, semester").eq("user_id", userId).maybeSingle(),
+    ]).then(([optionsResult, profileResult]) => {
+      if (!active) return;
+      setProgrammes(optionsResult.programmes);
+      setWarning(optionsResult.warning || (optionsResult.stale ? "Using saved portal options because the portal is unavailable." : ""));
+      if (profileResult.error) throw profileResult.error;
+      const saved = profileResult.data;
+      if (saved) {
+        setFaculty(saved.faculty);
+        setDepartment(saved.department);
+        setProgramme(saved.programme);
+        setLevel(saved.level);
+        setSemester(saved.semester);
+      } else {
+        const defaultProgramme = optionsResult.programmes.find((item) => normalizeAcademicName(item.label).includes("computer science"));
+        setProgramme(defaultProgramme?.value || optionsResult.programmes[0]?.value || "");
+      }
+    }).catch((err: Error) => {
+      if (active) setError(err.message || "Unable to load your academic profile.");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [userId]);
+
+  const allDepartments = Object.values(FACULTY_DICTIONARY).flat();
+  const matchingProgramme = programmes.find((item) =>
+    normalizeAcademicName(item.label) === normalizeAcademicName(department)
+  );
+  const handleDepartmentChange = (value: string) => {
+    setDepartment(value);
+    const nextFaculty = findFaculty(value);
+    setFaculty(nextFaculty);
+    const match = programmes.find((item) =>
+      normalizeAcademicName(item.label) === normalizeAcademicName(value)
+      || normalizeAcademicName(item.label).includes(normalizeAcademicName(value))
+      || normalizeAcademicName(value).includes(normalizeAcademicName(item.label))
+    );
     if (match) setProgramme(match.value);
   };
-  const chosen = programmes.find((item) => item.value === programme);
-  const continueToCourses = () => {
-    if (!programme || !level) { setError("Select a programme and level first."); return; }
-    localStorage.setItem(`run-academic-profile:${userId}`, JSON.stringify({department, programme, programmeLabel: chosen?.label || programme, level, semester}));
-    setView("courses");
+
+  const saveProfile = async () => {
+    setError("");
+    if (!department.trim() || !faculty) {
+      setError("Choose a department from the faculty dictionary.");
+      return;
+    }
+    if (!programmes.some((item) => item.value === programme)) {
+      setError("Choose the matching programme from the university portal list.");
+      return;
+    }
+    if (!/^(100|200|300|400|500|600)$/.test(level)) {
+      setError("Level must be exactly 100, 200, 300, 400, 500 or 600.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const selectedProgramme = programmes.find((item) => item.value === programme)!;
+      const { error: saveError } = await supabase.from("student_profiles").upsert({
+        user_id: userId,
+        faculty,
+        department: department.trim(),
+        programme,
+        programme_label: selectedProgramme.label,
+        level,
+        semester,
+      }, { onConflict: "user_id" });
+      if (saveError) throw saveError;
+      setView("courses");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save your academic profile.");
+    } finally {
+      setSaving(false);
+    }
   };
+
   return (
     <div className="setup-page">
-      <header className="setup-header"><Logo /><button className="quiet-btn" onClick={onSignOut}>Save & exit</button></header>
+      <header className="setup-header"><Logo /><button className="quiet-btn" onClick={onSignOut}>Sign out</button></header>
       <main className="setup-main">
-        <div className="stepper"><span>STEP {step} OF 2</span><div><b className="done" /><b className={step === 2 ? "done" : ""} /></div></div>
         <div className="eyebrow">YOUR ACADEMIC PROFILE</div>
-        <h2>{step === 1 ? "What’s your department?" : "Complete your academic profile"}</h2>
-        <p>{step === 1 ? "This helps us find the right curriculum for you." : "Programme and level options are loaded directly from the university portal."}</p>
-        {step === 1 ? <>
-          <div className="selection-grid">{departments.map((item) => <button key={item} className={`selection-card ${department === item ? "selected" : ""}`} onClick={() => chooseDepartment(item)}><span className="selection-icon">{item.slice(0,2).toUpperCase()}</span><strong>{item}</strong>{department === item && <i><Icon name="check" size={14} /></i>}</button>)}</div>
-          <button className="primary setup-next" onClick={() => setStep(2)}>Continue <Icon name="arrow" size={18} /></button>
-        </> : <>
-          {loading ? <p>Connecting to the university portal and loading its programme list…</p> : <div className="setup-fields">
-            <label className="field"><span>Department</span><div className="select-like">{department}<Icon name="chevron" size={17} /></div></label>
-            <label className="field"><span>Programme (from portal)</span><select value={programme} onChange={(e) => setProgramme(e.target.value)}>{programmes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-            <div className="field-row">
-              <label className="field"><span>Current level</span><select value={level} onChange={(e) => setLevel(e.target.value)}>{levels.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-              <label className="field"><span>Semester</span><select value={semester} onChange={(e) => setSemester(e.target.value)}><option value="FIRST SEMESTER">First Semester</option><option value="SECOND SEMESTER">Second Semester</option></select></label>
-            </div>
-          </div>}
-          {warning && <p role="status">{warning}</p>}{error && <p role="alert">{error}</p>}
-          <div className="import-note"><span><Icon name="sparkle" /></span><div><strong>Live curriculum lookup</strong><p>Your courses will be retrieved from the portal when you continue.</p></div><Icon name="check" className="green" /></div>
-          <div className="setup-actions"><button className="secondary" onClick={() => setStep(1)}>Back</button><button className="primary" disabled={loading || !programmes.length || !levels.length} onClick={continueToCourses}>Find my courses <Icon name="arrow" size={18} /></button></div>
-        </>}
+        <h2>Set up your academic profile</h2>
+        <p>Your faculty, department, programme and level are saved securely to your account.</p>
+        {loading ? <p>Loading your profile and university programmes…</p> : <div className="setup-fields">
+          <label className="field">
+            <span>Department (type or select)</span>
+            <input list="run-departments" value={department} onChange={(event) => handleDepartmentChange(event.target.value)} placeholder="Start typing your department" />
+            <datalist id="run-departments">{allDepartments.map((item) => <option key={item} value={item} />)}</datalist>
+          </label>
+          <label className="field">
+            <span>Faculty</span>
+            <input value={faculty} readOnly placeholder="Faculty is detected from your department" />
+          </label>
+          <label className="field">
+            <span>Programme (from university portal)</span>
+            <select value={programme} onChange={(event) => setProgramme(event.target.value)}>
+              <option value="">Select your programme</option>
+              {programmes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            {matchingProgramme && <small>Matched from your department.</small>}
+          </label>
+          <div className="field-row">
+            <label className="field">
+              <span>Current level (3 digits)</span>
+              <input
+                value={level}
+                onChange={(event) => setLevel(event.target.value.replace(/\D/g, "").slice(0, 3))}
+                onBlur={() => { if (level && !APPROVED_LEVELS.includes(level as typeof APPROVED_LEVELS[number])) setError("Enter only 100, 200, 300, 400, 500 or 600."); }}
+                inputMode="numeric"
+                pattern="(100|200|300|400|500|600)"
+                maxLength={3}
+                placeholder="e.g. 300"
+              />
+              <small>Only 100, 200, 300, 400, 500 or 600 are accepted.</small>
+            </label>
+            <label className="field"><span>Semester</span><select value={semester} onChange={(event) => setSemester(event.target.value)}><option value="FIRST SEMESTER">First Semester</option><option value="SECOND SEMESTER">Second Semester</option></select></label>
+          </div>
+        </div>}
+        {warning && <p role="status">{warning}</p>}
+        {error && <p role="alert" className="auth-feedback error">{error}</p>}
+        <div className="import-note"><span><Icon name="sparkle" /></span><div><strong>Your profile is linked to your account</strong><p>You can sign in on another device and keep the same academic details.</p></div><Icon name="check" className="green" /></div>
+        <div className="setup-actions">
+          <button className="secondary" onClick={onSignOut}>Sign out</button>
+          <button className="primary" disabled={loading || saving || !programmes.length} onClick={saveProfile}>{saving ? "Saving…" : "Save & find my courses"} <Icon name="arrow" size={18} /></button>
+        </div>
       </main>
     </div>
   );
@@ -892,17 +1006,24 @@ function Courses({ setView }: { setView: (v: View) => void }) {
   const loadCurriculum = async () => {
     try {
       setLoading(true); setError("");
-      const saved = localStorage.getItem("run-academic-profile");
-      if (!saved) { setView("setup"); return; }
-      const details = JSON.parse(saved);
+      const { data: details, error: profileError } = await supabase
+        .from("student_profiles")
+        .select("programme, programme_label, level, semester")
+        .maybeSingle();
+      if (profileError) throw profileError;
+      if (!details) { setView("setup"); return; }
       setProfile(details);
-      const data = await curriculumRequest<CurriculumResponse>("", {method:"POST",body:JSON.stringify({programme:details.programme,level:details.level})});
+      const data = await curriculumRequest<CurriculumResponse>("", {
+        method: "POST",
+        body: JSON.stringify({ programme: details.programme, level: details.level }),
+      });
       setCurriculum(data);
       setSelected((current) => current.length ? current.filter((code) => data.courses.some((course) => course.code === code && course.category === "ELECTIVE")) : []);
     } catch (err) { setError(err instanceof Error ? err.message : "Could not load curriculum."); }
     finally { setLoading(false); }
   };
   useEffect(() => { void loadCurriculum(); }, []);
+
   const courses = curriculum?.courses || [];
   const semesterCourses = courses.filter((course) => course.semester.toUpperCase().includes(profile?.semester || "FIRST"));
   const compulsoryCourses = semesterCourses.filter((course) => course.category === "COMPULSORY");
@@ -1521,18 +1642,28 @@ export default function App() {
 
   useEffect(() => {
     let alive = true;
-    const applySession = (nextSession: Session | null, event?: string) => {
+    const applySession = async (nextSession: Session | null, event?: string) => {
       if (!alive) return;
       setSession(nextSession);
       if (!nextSession) {
         setView("signin");
-      } else if (event === "PASSWORD_RECOVERY") {
-        setView("reset-password");
-      } else {
-        const savedProfile = localStorage.getItem(`run-academic-profile:${nextSession.user.id}`);
-        setView(savedProfile ? "home" : "setup");
+        setAuthLoading(false);
+        return;
       }
-      setAuthLoading(false);
+      if (event === "PASSWORD_RECOVERY") {
+        setView("reset-password");
+        setAuthLoading(false);
+        return;
+      }
+      try {
+        const { data, error } = await supabase.from("student_profiles").select("user_id").eq("user_id", nextSession.user.id).maybeSingle();
+        if (error) throw error;
+        if (alive) setView(data ? "home" : "setup");
+      } catch {
+        if (alive) setView("setup");
+      } finally {
+        if (alive) setAuthLoading(false);
+      }
     };
     supabase.auth.getSession().then(({ data }) => applySession(data.session));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
@@ -1553,8 +1684,8 @@ export default function App() {
   if (authLoading) return <div className="auth-loading">Checking your secure session…</div>;
   if (!session) return <AuthScreen mode={view === "register" ? "register" : "signin"} setView={setView} />;
   if (view === "reset-password") return <PasswordResetScreen onComplete={() => {
-    const savedProfile = localStorage.getItem(`run-academic-profile:${session.user.id}`);
-    setView(savedProfile ? "home" : "setup");
+    void supabase.from("student_profiles").select("user_id").eq("user_id", session.user.id).maybeSingle()
+      .then(({ data, error }) => setView(!error && data ? "home" : "setup"));
   }} />;
   if (view === "setup") return <SetupScreen setView={setView} userId={session.user.id} onSignOut={signOut} />;
 
