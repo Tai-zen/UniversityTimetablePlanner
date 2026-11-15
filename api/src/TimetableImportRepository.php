@@ -37,9 +37,17 @@ final class TimetableImportRepository
             : json_decode((string) $profile['curriculum_data'], true);
         $courses = is_array($curriculum['courses'] ?? null) ? $curriculum['courses'] : [];
         $semester = strtoupper((string) $profile['semester']);
-        $selectedElectives = is_array($profile['selected_electives'])
-            ? $profile['selected_electives']
-            : (json_decode((string) $profile['selected_electives'], true) ?: []);
+        $selectedElectives = $profile['selected_electives'];
+        if (!is_array($selectedElectives)) {
+            $rawElectives = trim((string) $selectedElectives);
+            if (str_starts_with($rawElectives, '{') && str_ends_with($rawElectives, '}')) {
+                $selectedElectives = $rawElectives === '{}'
+                    ? []
+                    : str_getcsv(substr($rawElectives, 1, -1), ',', '"', '\\\\');
+            } else {
+                $selectedElectives = json_decode($rawElectives, true) ?: [];
+            }
+        }
 
         $codes = [];
         foreach ($courses as $course) {
