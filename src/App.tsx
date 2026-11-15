@@ -414,10 +414,10 @@ function AuthScreen({
         <div className="grid-art" />
       </section>
       <section className="auth-form-panel">
-        <div className="mobile-auth-brand">
-          <Logo />
-        </div>
         <form className="auth-form" onSubmit={submit}>
+          <div className="mobile-auth-brand">
+            <Logo />
+          </div>
           <div className="eyebrow">
             {mode === "register" ? "LET’S GET STARTED" : "WELCOME BACK"}
           </div>
@@ -796,7 +796,14 @@ function AppHeader({ title, onMenu, initials }: { title: string; onMenu: () => v
   return (
     <header className="app-header">
       <button className="menu-button" onClick={onMenu}><Icon name="menu" /></button>
-      <div><small>REDEEMER’S UNIVERSITY</small><h1>{title}</h1></div>
+      <div className="app-header-brand">
+        <svg className="app-header-logo" viewBox="0 0 40 40" role="img" aria-label="Academic Planner logo">
+          <rect x="1" y="1" width="38" height="38" rx="12" fill="#173f2d" />
+          <path d="M11 10h11.5a6.5 6.5 0 0 1 0 13H16v7h-5V10Z" fill="none" stroke="#d9ef9a" strokeWidth="2.8" strokeLinejoin="round" />
+          <path d="M21 25h8M25 21v8" stroke="#d9ef9a" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+        <div><small>{title.toUpperCase()} · REDEEMER’S UNIVERSITY</small><h1>Academic Planner</h1><span className="app-header-tagline">Courses · Class &amp; Exam Timetables</span></div>
+      </div>
       <div className="header-tools">
         <button className="icon-button"><Icon name="search" /></button>
         <button className="icon-button"><Icon name="bell" /></button>
@@ -806,7 +813,141 @@ function AppHeader({ title, onMenu, initials }: { title: string; onMenu: () => v
   );
 }
 
+type UpcomingTimetableItem = {
+  kind: "class" | "exam";
+  entry: TimetableEntry;
+  startsAt: Date;
+};
+
+function parseTimetableDate(value: string, day: string, time: string, recurring: boolean): Date | null {
+  const now = new Date();
+  const clock = time.match(/(\\d{1,2})(?::(\\d{2}))?\\s*(AM|PM)?/i);
+  let hours = clock ? Number(clock[1]) : 9;
+  const minutes = clock?.[2] ? Number(clock[2]) : 0;
+  const meridiem = clock?.[3]?.toUpperCase();
+  if (meridiem === "PM" && hours < 12) hours += 12;
+  if (meridiem === "AM" && hours === 12) hours = 0;
+
+  const dateText = value.trim();
+  if (dateText) {
+    const cleaned = dateText.replace(/^(MON|TUE|WED|THU|FRI|SAT|SUN)(DAY)?,?\\s*/i, "").trim();
+    let parsed: Date | null = null;
+    const monthFirst = cleaned.match(/^(JANUARY|JAN|FEBRUARY|FEB|MARCH|MAR|APRIL|APR|MAY|JUNE|JUN|JULY|JUL|AUGUST|AUG|SEPTEMBER|SEP|OCTOBER|OCT|NOVEMBER|NOV|DECEMBER|DEC)\\s+(\\d{1,2})(?:,?\\s+(\\d{4}))?$/i);
+    const dayFirst = cleaned.match(/^(\\d{1,2})\\s+(JANUARY|JAN|FEBRUARY|FEB|MARCH|MAR|APRIL|APR|MAY|JUNE|JUN|JULY|JUL|AUGUST|AUG|SEPTEMBER|SEP|OCTOBER|OCT|NOVEMBER|NOV|DECEMBER|DEC)(?:,?\\s+(\\d{4}))?$/i);
+    const numeric = cleaned.match(/^(\\d{1,2})[\\/. -](\\d{1,2})(?:[\\/. -](\\d{2,4}))?$/);
+    if (monthFirst || dayFirst) {
+      const monthNames = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+      const monthText = (monthFirst?.[1] || dayFirst?.[2] || "").slice(0,3).toUpperCase();
+      const month = monthNames.indexOf(monthText);
+      const dateNumber = Number(monthFirst?.[2] || dayFirst?.[1]);
+      const yearText = monthFirst?.[3] || dayFirst?.[3];
+      let year = yearText ? Number(yearText) : now.getFullYear();
+      parsed = new Date(year, month, dateNumber, hours, minutes);
+      if (!yearText && parsed.getTime() < now.getTime() - 60_000) parsed.setFullYear(year + 1);
+    } else if (numeric) {
+      const first = Number(numeric[1]), second = Number(numeric[2]);
+      const yearText = numeric[3];
+      const year = yearText ? (Number(yearText) < 100 ? 2000 + Number(yearText) : Number(yearText)) : now.getFullYear();
+      parsed = new Date(year, second - 1, first, hours, minutes);
+      if (!yearText && parsed.getTime() < now.getTime() - 60_000) parsed.setFullYear(year + 1);
+    } else {
+      const native = new Date(cleaned);
+      if (!Number.isNaN(native.getTime())) parsed = new Date(native.getFullYear(), native.getMonth(), native.getDate(), hours, minutes);
+    }
+    if (parsed && !Number.isNaN(parsed.getTime())) return parsed;
+  }
+
+  if (!recurring || !day) return null;
+  const dayNames = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
+  const target = dayNames.indexOf(day.toLowerCase());
+  if (target < 0) return null;
+  const result = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes);
+  let offset = (target - result.getDay() + 7) % 7;
+  if (offset === 0 && result.getTime() < now.getTime()) offset = 7;
+  result.setDate(result.getDate() + offset);
+  return result;
+}
+
+function getUpcomingTimetableItems(classImport: TimetableImport | null, examImport: TimetableImport | null): UpcomingTimetableItem[] {
+  const now = new Date();
+  const items: UpcomingTimetableItem[] = [];
+  for (const [kind, timetable] of [["class", classImport], ["exam", examImport]] as const) {
+    for (const entry of timetable?.entries || []) {
+      const startsAt = parseTimetableDate(entry.date, entry.day, entry.startTime, kind === "class");
+      if (startsAt && startsAt.getTime() >= now.getTime() - 60_000) items.push({ kind, entry, startsAt });
+    }
+  }
+  return items.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()).slice(0, 6);
+}
+
+function formatUpcomingDate(date: Date): string {
+  const today = new Date();
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  if (date.toDateString() === today.toDateString()) return "Today";
+  if (date.toDateString() === tomorrow.toDateString()) return "Tomorrow";
+  return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
+
 function Home({ setView, displayName, profile }: { setView: (v: View) => void; displayName: string; profile: StudentAcademicProfile | null }) {
+  const [courseCount, setCourseCount] = useState<number | null>(null);
+  const [savedCoursesPreview, setSavedCoursesPreview] = useState<CurriculumCourse[]>([]);
+  const [classImport, setClassImport] = useState<TimetableImport | null>(null);
+  const [examImport, setExamImport] = useState<TimetableImport | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const loadDashboard = async () => {
+      setDashboardLoading(true);
+      setDashboardError("");
+      try {
+        const [classResult, examResult] = await Promise.all([
+          timetableRequest<{ import: TimetableImport | null }>("?type=class"),
+          timetableRequest<{ import: TimetableImport | null }>("?type=exam"),
+        ]);
+        const { data: selection, error: selectionError } = await supabase
+          .from("student_course_selections")
+          .select("selected_electives")
+          .eq("programme", profile?.programme || "")
+          .eq("level", profile?.level || "")
+          .eq("semester", profile?.semester || "")
+          .maybeSingle();
+        if (selectionError) throw selectionError;
+
+        let count = 0;
+        let preview: CurriculumCourse[] = [];
+        if (profile?.programme && profile.level && profile.semester) {
+          const curriculum = await curriculumRequest<CurriculumResponse>("", {
+            method: "POST",
+            body: JSON.stringify({ programme: profile.programme, level: profile.level }),
+          });
+          const semesterCourses = curriculum.courses.filter((course) =>
+            course.semester.toUpperCase().includes(profile.semester.toUpperCase())
+          );
+          const electives = Array.isArray(selection?.selected_electives) ? selection.selected_electives : [];
+          preview = semesterCourses.filter((course) =>
+            course.category === "COMPULSORY" || (course.category === "ELECTIVE" && electives.includes(course.code))
+          );
+          count = preview.length;
+        }
+        if (!active) return;
+        setCourseCount(count);
+        setSavedCoursesPreview(preview);
+        setClassImport(classResult.import);
+        setExamImport(examResult.import);
+      } catch (err) {
+        if (active) setDashboardError(err instanceof Error ? err.message : "Some dashboard information could not be loaded.");
+      } finally {
+        if (active) setDashboardLoading(false);
+      }
+    };
+    void loadDashboard();
+    return () => { active = false; };
+  }, [profile?.programme, profile?.level, profile?.semester]);
+
+  const upcomingItems = getUpcomingTimetableItems(classImport, examImport);
+
   return (
     <div className="page-content home-page">
       <section className="welcome-row">
@@ -818,31 +959,73 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
         <button className="secondary edit-semester" onClick={() => setView("setup")}><Icon name="edit" size={17} /> Edit academic profile</button>
       </section>
       <section className="hero-card">
-        <div className="next-label"><span>YOUR TIMETABLE</span><b>Ready when you are</b></div>
+        <div className="next-label"><span>YOUR TIMETABLE</span><b>{classImport || examImport ? "Your schedules are saved" : "Ready when you are"}</b></div>
         <div className="hero-course">
           <div className="course-code orange"><Icon name="calendar" size={28} /></div>
-          <div><span className="course-tag">PERSONAL TIMETABLE</span><h3>Build your real class and exam timetable</h3><div className="meta"><span>Upload a PDF, image or Word document</span></div></div>
+          <div className="hero-next-event">
+            <span className="course-tag">{upcomingItems.length ? `NEXT ${upcomingItems[0].kind.toUpperCase()}` : "PERSONAL TIMETABLE"}</span>
+            {upcomingItems.length ? <>
+              <h3>{upcomingItems[0].entry.code}{upcomingItems[0].entry.title ? ` · ${upcomingItems[0].entry.title}` : ""}</h3>
+              <div className="meta"><span>{formatUpcomingDate(upcomingItems[0].startsAt)} · {upcomingItems[0].startsAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{upcomingItems[0].entry.endTime ? ` – ${upcomingItems[0].entry.endTime}` : ""}</span></div>
+              <div className="meta"><span>{upcomingItems[0].entry.venue || "Venue not specified"}</span></div>
+            </> : <><h3>{classImport || examImport ? "Your uploaded timetable is ready" : "Build your real class and exam timetable"}</h3><div className="meta"><span>Upload a PDF, image or Word document</span></div></>}
+          </div>
         </div>
         <div className="hero-actions">
-          <button className="light-button" onClick={() => setView("class")}>Upload class timetable</button>
-          <button className="white-button" onClick={() => setView("exam")}>Upload exam timetable <Icon name="arrow" size={17} /></button>
+          <button className="light-button" onClick={() => setView("class")}>{classImport ? "View class timetable" : "Upload class timetable"}</button>
+          <button className="white-button" onClick={() => setView("exam")}>{examImport ? "View exam timetable" : "Upload exam timetable"} <Icon name="arrow" size={17} /></button>
         </div>
         <div className="hero-pattern" />
       </section>
+      {dashboardError && <p className="auth-feedback error" role="alert">{dashboardError}</p>}
       <div className="dashboard-grid">
         <section className="card today-card">
-          <div className="card-heading"><div><p className="eyebrow">YOUR COURSES</p><h3>University curriculum</h3></div><button onClick={() => setView("courses")}>View courses <Icon name="arrow" size={15} /></button></div>
-          <p>Your course list is retrieved from the university portal once, saved in the database, and reused whenever you return.</p>
+          <div className="card-heading"><div><p className="eyebrow">YOUR COURSES</p><h3>Saved course selection</h3></div><button onClick={() => setView("courses")}>View courses <Icon name="arrow" size={15} /></button></div>
+          <p>{dashboardLoading ? "Loading your saved courses…" : courseCount === null ? "Your saved course information is currently unavailable." : `You have ${courseCount} courses saved for this semester.`}</p>
+          {!dashboardLoading && savedCoursesPreview.length > 0 && <div className="dashboard-course-preview">
+            {savedCoursesPreview.slice(0, 5).map((course) => <div className="dashboard-course-chip" key={course.code}>
+              <strong>{course.code}</strong><span>{course.title}</span><small>{course.units} units</small>
+            </div>)}
+            {savedCoursesPreview.length > 5 && <p className="dashboard-course-more">+{savedCoursesPreview.length - 5} more saved courses</p>}
+          </div>}
           <button className="secondary" onClick={() => setView("courses")}>Open my courses</button>
         </section>
         <aside className="right-stack">
-          <section className="card exam-preview"><div className="card-heading"><div><p className="eyebrow">CLASS TIMETABLE</p><h3>Import your schedule</h3></div></div><p>Upload your official class timetable to extract course codes, days, times and venues.</p><button className="secondary" onClick={() => setView("class")}>Open class timetable <Icon name="chevron" /></button></section>
-          <section className="quick-actions"><p className="eyebrow">QUICK ACTIONS</p><div>
-            <button onClick={() => setView("exam")}><span><Icon name="upload" /></span><strong>Upload exam timetable</strong><small>PDF, image or DOCX</small></button>
-            <button onClick={() => setView("profile")}><span><Icon name="user" /></span><strong>My profile</strong><small>View account details</small></button>
-          </div></section>
+          <section className="card exam-preview">
+            <div className="card-heading"><div><p className="eyebrow">CLASS TIMETABLE</p><h3>{classImport ? `${classImport.entries.length} saved entries` : "No timetable uploaded"}</h3></div></div>
+            <p>{classImport ? `Last updated ${new Date(classImport.updatedAt).toLocaleDateString()} · ${classImport.fileName}` : "Upload your official class timetable to see your course schedule here."}</p>
+            <button className="secondary" onClick={() => setView("class")}>{classImport ? "View class timetable" : "Upload class timetable"} <Icon name="chevron" /></button>
+          </section>
+          <section className="quick-actions">
+            <p className="eyebrow">EXAM TIMETABLE</p>
+            {examImport ? <>
+              <div><strong>{examImport.entries.length} of your saved courses scheduled</strong><small>{examImport.fileName}</small></div>
+              <button className="secondary" onClick={() => setView("exam")}>View exam timetable <Icon name="chevron" /></button>
+            </> : <>
+              <p>No exam timetable uploaded yet.</p>
+              <button className="secondary" onClick={() => setView("exam")}>Upload exam timetable <Icon name="chevron" /></button>
+            </>}
+          </section>
         </aside>
       </div>
+      <section className="course-section upcoming-section">
+        <div className="section-title">
+          <div><div><h3>Upcoming classes & exams</h3><p>Your next scheduled activities, in date and time order.</p></div></div>
+          <span>{upcomingItems.length} upcoming</span>
+        </div>
+        {dashboardLoading ? <p>Loading your upcoming schedule…</p> : upcomingItems.length ? (
+          <div className="upcoming-list">
+            {upcomingItems.map(({ kind, entry, startsAt }, index) => (
+              <button className="upcoming-item" key={`${kind}-${entry.code}-${startsAt.toISOString()}-${index}`} onClick={() => setView(kind)}>
+                <span className={`upcoming-kind ${kind}`}>{kind === "exam" ? "EXAM" : "CLASS"}</span>
+                <span className="upcoming-main"><strong>{entry.code}{entry.title ? ` · ${entry.title}` : ""}</strong><small>{formatUpcomingDate(startsAt)} · {startsAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{entry.endTime ? ` – ${entry.endTime}` : ""}</small></span>
+                <span className="upcoming-venue">{entry.venue || "Venue not specified"}</span>
+                <Icon name="chevron" size={17}/>
+              </button>
+            ))}
+          </div>
+        ) : <p>{classImport || examImport ? "No future classes or exams could be identified from your saved timetable entries." : "Upload your class or exam timetable to see upcoming activities here."}</p>}
+      </section>
       <section className="tip-banner"><span><Icon name="bell" /></span><div><strong>Keep your timetable up to date</strong><p>Replace an uploaded document whenever your department publishes a revised schedule.</p></div><button onClick={() => setView("notifications")}>Notification settings</button></section>
     </div>
   );
@@ -1020,6 +1203,10 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
   const [saved, setSaved] = useState<TimetableImport | null>(null);
   const [loading, setLoading] = useState(true);
   const [showUpload, setShowUpload] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editedText, setEditedText] = useState("");
+  const [editedEntries, setEditedEntries] = useState<TimetableEntry[]>([]);
+  const [savingEdits, setSavingEdits] = useState(false);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
 
@@ -1038,6 +1225,44 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
 
   useEffect(() => { void loadSaved(); }, [type]);
 
+  const beginEditing = () => {
+    if (!saved) return;
+    setEditedText(saved.extractedText);
+    setEditedEntries(saved.entries.map((entry) => ({ ...entry })));
+    setEditing(true);
+    setError("");
+  };
+
+  const updateEntry = (index: number, field: keyof TimetableEntry, value: string) => {
+    setEditedEntries((current) => current.map((entry, i) => i === index ? { ...entry, [field]: value } : entry));
+  };
+
+  const addEntry = () => setEditedEntries((current) => [...current, {
+    code: "", title: "", day: "", date: "", startTime: "", endTime: "", venue: "", rawLine: "",
+  }]);
+
+  const removeEntry = (index: number) => setEditedEntries((current) => current.filter((_, i) => i !== index));
+
+  const saveEdits = async () => {
+    if (!saved) return;
+    const validEntries = editedEntries.filter((entry) => entry.code.trim());
+    if (!validEntries.length) { setError("Add at least one course row before saving."); return; }
+    setSavingEdits(true);
+    setError("");
+    try {
+      const result = await timetableRequest<{ import: TimetableImport }>("/edit", {
+        method: "POST",
+        body: JSON.stringify({ type, extractedText: editedText, entries: validEntries }),
+      });
+      setSaved(result.import);
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your timetable edits could not be saved.");
+    } finally {
+      setSavingEdits(false);
+    }
+  };
+
   const deleteSaved = async () => {
     if (!saved || !window.confirm("Delete the uploaded " + type + " timetable? This cannot be undone.")) return;
     setDeleting(true);
@@ -1046,6 +1271,7 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
       await timetableRequest<{ message: string }>("?type=" + type, { method: "DELETE" });
       setSaved(null);
       setShowUpload(true);
+      setEditing(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The timetable could not be deleted.");
     } finally {
@@ -1061,7 +1287,7 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
       <div className="page-content">
         <div className="page-title-row"><div><p className="eyebrow">TIMETABLE IMPORT</p><h2>Build your {heading.toLowerCase()}</h2><p>Upload a PDF, image or Word document. The extracted entries will be saved to your account.</p></div></div>
         {error && <p className="auth-feedback error" role="alert">{error}</p>}
-        <UploadPanel type={type} onComplete={(data) => { setSaved(data); setShowUpload(false); setError(""); }} />
+        <UploadPanel type={type} onComplete={(data) => { setSaved(data); setShowUpload(false); setEditing(false); setError(""); }} />
         {saved && <button className="secondary" onClick={() => setShowUpload(false)}>Back to saved timetable</button>}
       </div>
     );
@@ -1069,8 +1295,30 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
 
   return (
     <div className={`page-content ${type === "exam" ? "exam-page" : "timetable-page"}`}>
-      <div className="page-title-row"><div><p className="eyebrow">SAVED TO YOUR ACCOUNT</p><h2>{heading}</h2><p>Last updated {new Date(saved.updatedAt).toLocaleString()} · {saved.fileName}</p></div><div className="timetable-actions"><button className="secondary" onClick={() => setShowUpload(true)}><Icon name="upload" size={16} /> Replace timetable</button><button className="secondary danger" disabled={deleting} onClick={() => void deleteSaved()}>{deleting ? "Deleting…" : "Delete timetable"}</button></div></div>
-      <TimetableTable data={saved} />
+      <div className="page-title-row"><div><p className="eyebrow">SAVED TO YOUR ACCOUNT</p><h2>{heading}</h2><p>Last updated {new Date(saved.updatedAt).toLocaleString()} · {saved.fileName}</p></div></div>
+      {error && <p className="auth-feedback error" role="alert">{error}</p>}
+      {editing ? (
+        <section className="course-section timetable-editor">
+          <div className="section-title"><div><div><h3>Review and edit extracted timetable</h3><p>Correct the scanned text or update individual course details, then save your changes.</p></div></div><span>{editedEntries.length} rows</span></div>
+          <label className="editor-source-label">Scanned / extracted source text</label>
+          <textarea className="editor-source-text" value={editedText} onChange={(event) => setEditedText(event.target.value)} rows={8} placeholder="Edit the scanned text here…" />
+          <div className="editor-table-wrap">
+            <table className="extracted-table editor-table">
+              <thead><tr><th>Course code</th><th>Course title</th><th>Day</th><th>Date</th><th>Start</th><th>End</th><th>Venue</th><th></th></tr></thead>
+              <tbody>{editedEntries.map((entry, index) => <tr key={index}>
+                {(["code", "title", "day", "date", "startTime", "endTime", "venue"] as const).map((field) => <td key={field}><input aria-label={field} value={entry[field]} onChange={(event) => updateEntry(index, field, event.target.value)} /></td>)}
+                <td><button className="text-button danger" onClick={() => removeEntry(index)} aria-label="Remove row">Remove</button></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <div className="editor-actions"><button className="secondary" onClick={addEntry}>Add course row</button><span /><button className="secondary" onClick={() => setEditing(false)} disabled={savingEdits}>Cancel</button><button className="primary" onClick={() => void saveEdits()} disabled={savingEdits}>{savingEdits ? "Saving changes…" : "Save timetable changes"}</button></div>
+        </section>
+      ) : <TimetableTable data={saved} />}
+      <div className="timetable-actions timetable-management-actions" aria-label="Timetable management">
+        {!editing && <button className="secondary" onClick={beginEditing}><Icon name="edit" size={16} /> Edit extracted timetable</button>}
+        <button className="secondary" onClick={() => { setEditing(false); setShowUpload(true); }}><Icon name="upload" size={16} /> Replace timetable</button>
+        <button className="secondary danger" disabled={deleting} onClick={() => void deleteSaved()}>{deleting ? "Deleting…" : "Delete timetable"}</button>
+      </div>
     </div>
   );
 }
@@ -1272,7 +1520,7 @@ export default function App() {
     setView("signin");
   };
   const title = useMemo(
-    () => navItems.find((n) => n.id === view)?.label || "Student Companion",
+    () => navItems.find((n) => n.id === view)?.label || "Academic Planner",
     [view],
   );
   const displayName = String(session?.user.user_metadata?.full_name || session?.user.email?.split("@")[0] || "Student");
