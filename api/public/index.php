@@ -1,0 +1,102 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../src/Config.php';
+require_once __DIR__ . '/../src/Database.php';
+require_once __DIR__ . '/../src/CurriculumRepository.php';
+require_once __DIR__ . '/../src/PortalClient.php';
+require_once __DIR__ . '/../src/CurriculumParser.php';
+require_once __DIR__ . '/../src/CurriculumService.php';
+
+Config::load();
+
+function respond(int $status, array $payload): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$allowedOrigins = array_values(array_filter(array_map('trim', explode(',', Config::get('FRONTEND_ORIGIN', 'http://localhost:8443') ?? ''))));
+
+if ($origin !== '') {
+    if (!in_array($origin, $allowedOrigins, true)) {
+        respond(403, ['error' => 'This origin is not allowed by the API CORS policy.']);
+    }
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Vary: Origin');
+}
+
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, X-Admin-Key');
+header('Access-Control-Max-Age: 86400');
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+try {
+    $repository = new CurriculumRepository(Database::connection());
+    $service = new CurriculumService($repository, new PortalClient(), new CurriculumParser());
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $body = json_decode(file_get_contents('php://input') ?: '{}', true);
+    if (!is_array($body)) $body = [];
+
+    if ($method === 'GET' && $path === '/api/health') {
+        respond(200, ['status' => 'ok', 'service' => 'RUN curriculum API']);
+    }
+
+    if ($method === 'GET' && $path === '/api/curriculum/options') {
+        respond(200, $service->getOptions());
+    }
+
+    if ($method === 'POST' && ($path === '/api/curriculum' || $path === '/api/curriculum/refresh')) {
+        $programme = $body['programme'] ?? null;
+        $level = $body['level'] ?? null;
+        if (!is_string($programme) || !is_string($level) || trim($programme) === '' || trim($level) === '') {
+            respond(400, ['error' => 'programme and level are required.']);
+        }
+
+        $isRefresh = $path === '/api/curriculum/refresh';
+        if ($isRefresh) requireAdminKey();
+
+        $service->validateSelection($programme, $level);
+        $result = $service->getCurriculum($programme, $level, $isRefresh);
+        if ($isRefresh && ($result['stale'] ?? false)) {
+            respond(502, $result + ['error' => 'Refresh failed; the previous cached curriculum was retained.']);
+        }
+        respond(200, $result);
+    }
+
+    if ($method === 'POST' && $path === '/api/curriculum/refresh-options') {
+        requireAdminKey();
+        $result = $service->getOptions(true);
+        if ($result['stale'] ?? false) respond(502, $result + ['error' => 'Programme options refresh failed.']);
+        respond(200, $result);
+    }
+
+    if ($method === 'GET' && $path === '/api/curriculum/logs') {
+        requireAdminKey();
+        respond(200, ['logs' => $repository->recentLogs()]);
+    }
+
+    respond(404, ['error' => 'API route not found.']);
+} catch (InvalidArgumentException $error) {
+    respond(400, ['error' => $error->getMessage()]);
+} catch (Throwable $error) {
+    error_log('Curriculum API error: ' . $error->getMessage());
+    respond($error->getCode() === 502 ? 502 : 500, ['error' => $error->getMessage()]);
+}
+
+function requireAdminKey(): void
+{
+    $expected = Config::get('ADMIN_API_KEY', '') ?? '';
+    $provided = $_SERVER['HTTP_X_ADMIN_KEY'] ?? '';
+    if ($expected === '' || !hash_equals($expected, $provided)) {
+        respond(401, ['error' => 'Administrator authentication required.']);
+    }
+}
