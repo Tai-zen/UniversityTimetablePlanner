@@ -9,7 +9,12 @@ final class TimetableImportRepository
      * Return the signed-in student's active semester courses:
      * compulsory courses from the cached curriculum plus saved elective choices.
      */
-    public function getSelectedCourseCodes(string $userId): array
+    /**
+     * Return selected courses keyed by normalized course code, with the official
+     * course title from the cached curriculum. Compulsory courses and saved
+     * electives are included for the student's active semester.
+     */
+    public function getSelectedCourseMap(string $userId): array
     {
         $statement = $this->db->prepare(
             'SELECT sp.programme, sp.level, sp.semester,
@@ -49,22 +54,36 @@ final class TimetableImportRepository
             }
         }
 
-        $codes = [];
+        $selected = [];
         foreach ($courses as $course) {
             if (!is_array($course)) continue;
             $courseSemester = strtoupper((string) ($course['semester'] ?? ''));
             if (!str_contains($courseSemester, $semester)) continue;
 
             $category = strtoupper((string) ($course['category'] ?? ''));
-            $code = $this->normalizeCourseCode((string) ($course['code'] ?? ''));
+            $rawCode = (string) ($course['code'] ?? '');
+            $code = $this->normalizeCourseCode($rawCode);
             if ($code === '') continue;
 
-            if ($category === 'COMPULSORY' || ($category === 'ELECTIVE' && in_array((string) ($course['code'] ?? ''), $selectedElectives, true))) {
-                $codes[$code] = true;
-            }
+            $isSelected = $category === 'COMPULSORY'
+                || ($category === 'ELECTIVE' && in_array($rawCode, $selectedElectives, true));
+            if (!$isSelected) continue;
+
+            $selected[$code] = [
+                'code' => $rawCode,
+                'title' => trim((string) ($course['title'] ?? '')),
+            ];
         }
 
-        return array_keys($codes);
+        return $selected;
+    }
+
+    public function getSelectedCourseCodes(string $userId): array
+    {
+        return array_map(
+            static fn(array $course): string => $course['code'],
+            array_values($this->getSelectedCourseMap($userId))
+        );
     }
 
     private function normalizeCourseCode(string $code): string
@@ -84,11 +103,23 @@ final class TimetableImportRepository
         if (!$row) return null;
 
         $entries = is_array($row['entries']) ? $row['entries'] : json_decode((string) $row['entries'], true);
+        $courseMap = $this->getSelectedCourseMap($userId);
+        $entries = is_array($entries) ? $entries : [];
+        foreach ($entries as &$entry) {
+            if (!is_array($entry)) continue;
+            $code = $this->normalizeCourseCode((string) ($entry['code'] ?? ''));
+            if ($code !== '' && isset($courseMap[$code])) {
+                // The cached curriculum is the source of truth for course titles.
+                $entry['title'] = $courseMap[$code]['title'];
+            }
+        }
+        unset($entry);
+
         return [
             'type' => $row['timetable_type'],
             'fileName' => $row['file_name'],
             'extractedText' => $row['extracted_text'],
-            'entries' => is_array($entries) ? $entries : [],
+            'entries' => $entries,
             'updatedAt' => (new DateTimeImmutable((string) $row['updated_at']))->format(DateTimeInterface::ATOM),
         ];
     }
@@ -104,6 +135,17 @@ final class TimetableImportRepository
 
     public function save(string $userId, string $type, string $fileName, string $text, array $entries): array
     {
+        // Always attach the official course title before persisting timetable rows.
+        $courseMap = $this->getSelectedCourseMap($userId);
+        foreach ($entries as &$entry) {
+            if (!is_array($entry)) continue;
+            $code = $this->normalizeCourseCode((string) ($entry['code'] ?? ''));
+            if ($code !== '' && isset($courseMap[$code])) {
+                $entry['title'] = $courseMap[$code]['title'];
+            }
+        }
+        unset($entry);
+
         $statement = $this->db->prepare(
             'INSERT INTO student_timetable_imports
                 (user_id, timetable_type, file_name, extracted_text, entries, updated_at)
