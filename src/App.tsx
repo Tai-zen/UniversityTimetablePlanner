@@ -862,46 +862,94 @@ function Courses({ setView }: { setView: (v: View) => void }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [tab, setTab] = useState<"select" | "review">("select");
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
   const [profile, setProfile] = useState<{programme:string;programmeLabel:string;level:string;semester:string}|null>(null);
+
   const loadCurriculum = async () => {
     try {
-      setLoading(true); setError("");
-      const { data: details, error: profileError } = await supabase
-        .from("student_profiles")
-        .select("programme, programme_label, level, semester")
-        .maybeSingle();
+      setLoading(true);
+      setError("");
+      setSaveMessage("");
+      const { data: details, error: profileError } = await supabase.from("student_profiles")
+        .select("programme, programme_label, level, semester").maybeSingle();
       if (profileError) throw profileError;
       if (!details) { setView("setup"); return; }
       setProfile(details);
-      const data = await curriculumRequest<CurriculumResponse>("", {
-        method: "POST",
-        body: JSON.stringify({ programme: details.programme, level: details.level }),
-      });
-      setCurriculum(data);
-      setSelected((current) => current.length ? current.filter((code) => data.courses.some((course) => course.code === code && course.category === "ELECTIVE")) : []);
-    } catch (err) { setError(err instanceof Error ? err.message : "Could not load curriculum."); }
-    finally { setLoading(false); }
+      const [curriculumData, savedSelection] = await Promise.all([
+        curriculumRequest<CurriculumResponse>("", {
+          method: "POST",
+          body: JSON.stringify({ programme: details.programme, level: details.level }),
+        }),
+        supabase.from("student_course_selections").select("selected_electives")
+          .eq("programme", details.programme).eq("level", details.level)
+          .eq("semester", details.semester).maybeSingle(),
+      ]);
+      if (savedSelection.error) throw savedSelection.error;
+      setCurriculum(curriculumData);
+      const semesterCourses = curriculumData.courses.filter((course) => course.semester.toUpperCase().includes(details.semester));
+      const validElectives = new Set(semesterCourses.filter((course) => course.category === "ELECTIVE").map((course) => course.code));
+      setSelected((savedSelection.data?.selected_electives || []).filter((code: string) => validElectives.has(code)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load curriculum or your saved course selection.");
+    } finally {
+      setLoading(false);
+    }
   };
+
   useEffect(() => { void loadCurriculum(); }, []);
 
   const courses = curriculum?.courses || [];
   const semesterCourses = courses.filter((course) => course.semester.toUpperCase().includes(profile?.semester || "FIRST"));
   const compulsoryCourses = semesterCourses.filter((course) => course.category === "COMPULSORY");
   const electiveCourses = semesterCourses.filter((course) => course.category === "ELECTIVE");
-  const total = [...compulsoryCourses,...electiveCourses.filter((course) => selected.includes(course.code))].reduce((sum,course)=>sum+course.units,0);
-  const toggle = (code:string) => setSelected((current)=>current.includes(code)?current.filter((item)=>item!==code):[...current,code]);
+  const total = [...compulsoryCourses, ...electiveCourses.filter((course) => selected.includes(course.code))]
+    .reduce((sum, course) => sum + course.units, 0);
+  const toggle = (code: string) => {
+    setSaveMessage("");
+    setSelected((current) => current.includes(code) ? current.filter((item) => item !== code) : [...current, code]);
+  };
+
+  const saveSelection = async () => {
+    if (!profile) return;
+    setSaving(true);
+    setError("");
+    setSaveMessage("");
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("Your session has expired. Please sign in again.");
+      const { error: saveError } = await supabase.from("student_course_selections").upsert({
+        user_id: user.id,
+        programme: profile.programme,
+        level: profile.level,
+        semester: profile.semester,
+        selected_electives: selected,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id,programme,level,semester" });
+      if (saveError) throw saveError;
+      setSaveMessage("Your course selection has been saved. It will be here when you return.");
+      setView("home");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your course selection could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return <div className="page-content courses-page">
     <div className="page-title-row"><div><p className="eyebrow">REDEEMER’S UNIVERSITY · {profile?.semester || "CURRICULUM"}</p><h2>Choose your courses</h2><p>{profile?.programmeLabel || "Programme"} · {profile?.level || ""} Level</p></div><button className="secondary" onClick={()=>setView("setup")}><Icon name="edit" size={16}/> Edit profile</button></div>
-    <div className="import-status"><span><Icon name={curriculum?.stale ? "clock" : "check"}/></span><div><strong>{loading?"Retrieving curriculum…":error?"Curriculum unavailable":curriculum?.stale?"Showing saved curriculum":"Curriculum retrieved successfully"}</strong><p>{loading?"Loading saved curriculum from the database (or retrieving it for the first time).":error||curriculum?.warning||(curriculum?`Last synced ${new Date(curriculum.updatedAt).toLocaleString()} · Source: ${curriculum.source}`:"No curriculum loaded.")}</p></div><button disabled={loading} onClick={()=>void loadCurriculum()}>Reload</button></div>
-    {error && <p role="alert">{error}</p>}
+    <div className="import-status"><span><Icon name={curriculum?.stale ? "clock" : "check"}/></span><div><strong>{loading?"Retrieving curriculum…":error?"Curriculum unavailable":curriculum?.stale?"Showing saved curriculum":"Curriculum retrieved successfully"}</strong><p>{loading?"Loading your saved course list…":error||curriculum?.warning||(curriculum?"Last synced " + new Date(curriculum.updatedAt).toLocaleString() + " · Source: " + curriculum.source:"No curriculum loaded.")}</p></div><button disabled={loading} onClick={()=>void loadCurriculum()}>Reload</button></div>
+    {error && <p className="auth-feedback error" role="alert">{error}</p>}
     {loading ? <section className="course-section"><p>Loading your saved course list…</p></section> : !error && !semesterCourses.length ? <section className="course-section"><p>No courses were returned for this semester and level. Try reloading or check the academic profile.</p></section> : !error && <>
       <div className="course-tabs"><button className={tab==="select"?"active":""} onClick={()=>setTab("select")}>Select courses</button><button className={tab==="review"?"active":""} onClick={()=>setTab("review")}>Review selection <span>{compulsoryCourses.length+selected.length}</span></button></div>
       {tab==="select" ? <>
         <section className="course-section"><div className="section-title"><div><span className="required-icon"><Icon name="lock" size={16}/></span><div><h3>Compulsory courses</h3><p>Required for your programme and selected automatically.</p></div></div><span>{compulsoryCourses.length} courses</span></div><div className="course-list">{compulsoryCourses.map((course)=><CourseRow key={course.code} course={course} selected locked/>)}</div></section>
         <section className="course-section"><div className="section-title"><div><span className="elective-icon"><Icon name="sparkle" size={16}/></span><div><h3>Elective courses</h3><p>Choose courses that fit your interests and unit limit.</p></div></div><span>{selected.length} selected</span></div><div className="course-list">{electiveCourses.map((course)=><CourseRow key={course.code} course={course} selected={selected.includes(course.code)} onToggle={()=>toggle(course.code)}/>)}</div></section>
-      </> : <section className="review-card"><div className="review-head"><span><Icon name="check" size={24}/></span><div><h3>Your course selection</h3><p>Review your {compulsoryCourses.length+selected.length} courses before continuing.</p></div></div>{[...compulsoryCourses,...electiveCourses.filter((course)=>selected.includes(course.code))].map((course)=><div className="review-line" key={course.code}><span>{course.code}</span><strong>{course.title}</strong><small>{course.units} units</small></div>)}</section>}
-      <div className="course-footer"><div><span>TOTAL UNITS</span><strong>{total}</strong><small>Based on the courses selected above</small></div><button className="primary" onClick={()=>setView("home")}>Save & continue <Icon name="arrow" size={18}/></button></div>
+      </> : <section className="review-card"><div className="review-head"><span><Icon name="check" size={24}/></span><div><h3>Your course selection</h3><p>Review your {compulsoryCourses.length+selected.length} courses before saving.</p></div></div>{[...compulsoryCourses,...electiveCourses.filter((course)=>selected.includes(course.code))].map((course)=><div className="review-line" key={course.code}><span>{course.code}</span><strong>{course.title}</strong><small>{course.units} units</small></div>)}</section>}
+      {saveMessage && <p className="auth-feedback success" role="status">{saveMessage}</p>}
+      <div className="course-footer"><div><span>TOTAL UNITS</span><strong>{total}</strong><small>Based on the courses selected above</small></div><button className="primary" disabled={saving} onClick={()=>void saveSelection()}>{saving?"Saving…":"Save & continue"} <Icon name="arrow" size={18}/></button></div>
     </>}
   </div>;
 }
@@ -973,6 +1021,7 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
   const [loading, setLoading] = useState(true);
   const [showUpload, setShowUpload] = useState(false);
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   const loadSaved = async () => {
     setLoading(true);
@@ -988,6 +1037,21 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
   };
 
   useEffect(() => { void loadSaved(); }, [type]);
+
+  const deleteSaved = async () => {
+    if (!saved || !window.confirm("Delete the uploaded " + type + " timetable? This cannot be undone.")) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await timetableRequest<{ message: string }>("?type=" + type, { method: "DELETE" });
+      setSaved(null);
+      setShowUpload(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The timetable could not be deleted.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const heading = type === "class" ? "Class timetable" : "Exam timetable";
   if (loading) return <div className="page-content"><p>Loading your saved {type} timetable…</p></div>;
@@ -1005,7 +1069,7 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
 
   return (
     <div className={`page-content ${type === "exam" ? "exam-page" : "timetable-page"}`}>
-      <div className="page-title-row"><div><p className="eyebrow">SAVED TO YOUR ACCOUNT</p><h2>{heading}</h2><p>Last updated {new Date(saved.updatedAt).toLocaleString()} · {saved.fileName}</p></div><button className="secondary" onClick={() => setShowUpload(true)}><Icon name="upload" size={16} /> Replace timetable</button></div>
+      <div className="page-title-row"><div><p className="eyebrow">SAVED TO YOUR ACCOUNT</p><h2>{heading}</h2><p>Last updated {new Date(saved.updatedAt).toLocaleString()} · {saved.fileName}</p></div><div className="timetable-actions"><button className="secondary" onClick={() => setShowUpload(true)}><Icon name="upload" size={16} /> Replace timetable</button><button className="secondary danger" disabled={deleting} onClick={() => void deleteSaved()}>{deleting ? "Deleting…" : "Delete timetable"}</button></div></div>
       <TimetableTable data={saved} />
     </div>
   );
