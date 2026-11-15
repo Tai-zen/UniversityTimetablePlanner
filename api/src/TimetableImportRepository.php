@@ -6,10 +6,6 @@ final class TimetableImportRepository
     public function __construct(private PDO $db) {}
 
     /**
-     * Return the signed-in student's active semester courses:
-     * compulsory courses from the cached curriculum plus saved elective choices.
-     */
-    /**
      * Return selected courses keyed by normalized course code, with the official
      * course title from the cached curriculum. Compulsory courses and saved
      * electives are included for the student's active semester.
