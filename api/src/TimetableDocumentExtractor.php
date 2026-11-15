@@ -248,7 +248,7 @@ final class TimetableDocumentExtractor
 
             $codeRaw = $codeMatch[1][0];
             $code = strtoupper(preg_replace('/[\s-]+/', ' ', $codeRaw) ?? $codeRaw);
-            $cells = preg_split('/\s{2,}|\s*\|\s*/u', trim($rawLine)) ?: [$line];
+            $cells = preg_split('/\s{2,}|\s*\|\s*/u', trim($line)) ?: [$line];
             if (count($cells) < 2) $cells = [$line];
 
             $day = $currentDay;
