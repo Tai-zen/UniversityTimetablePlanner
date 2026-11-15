@@ -8,7 +8,10 @@ RUN apt-get update \
         libpq-dev \
         libxml2-dev \
         libonig-dev \
-    && docker-php-ext-install -j"$(nproc)" curl dom mbstring pdo_pgsql \
+        libzip-dev \
+        poppler-utils \
+        tesseract-ocr \
+    && docker-php-ext-install -j"$(nproc)" curl dom mbstring pdo_pgsql zip \
     && a2enmod rewrite headers \
     && sed -i 's/Listen 80/Listen 10000/' /etc/apache2/ports.conf \
     && apt-get clean \
