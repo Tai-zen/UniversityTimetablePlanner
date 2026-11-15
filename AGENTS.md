@@ -35,3 +35,12 @@ This project uses **Tailwind CSS v4** through the `@tailwindcss/vite` plugin con
 `src/main.tsx` imports `src/index.css`, so global font wiring belongs in `src/index.css`. Keep CSS `@import` statements first, then add any `@font-face` rules and font-family defaults there.
 
 Tailwind emits utility classes in `@layer utilities`, and CSS outside any cascade layer overrides every layer regardless of specificity. Put global element styles, such as resets and defaults for `body`, headings, `button`, or `input`, inside `@layer base { ... }` so utility classes on those elements still apply. Tailwind's Preflight already applies `box-sizing: border-box`, removes default margins, and sets `font: inherit` on form controls, so do not repeat those rules.
+
+## Monorepo layout
+
+The web app stays at the repo root so Figma Make keeps working. Backend code lives alongside it in a pnpm workspace (`pnpm-workspace.yaml`).
+
+- `apps/api` - Express + TypeScript REST API on MySQL 8 (`/api/v1`). Migrations are in `apps/api/migrations`. Copy `apps/api/.env.example` to `apps/api/.env`.
+- `packages/shared` - zod schemas and TypeScript types shared by the web app and the API (`@companion/shared`).
+- `docker-compose.yml` - local MySQL 8.0.
+- Root scripts: `dev:api`, `build:api`, `typecheck:api`, `db:up`, `db:migrate`, `db:seed`. Vite proxies `/api` to `http://localhost:4000`.
