@@ -5,6 +5,7 @@ import { supabase } from "./lib/supabase";
 type View =
   | "register"
   | "signin"
+  | "reset-password"
   | "setup"
   | "courses"
   | "home"
@@ -309,7 +310,10 @@ function AuthScreen({
         const { data, error } = await supabase.auth.signUp({
           email: fields.email.trim(),
           password: fields.password,
-          options: { data: { full_name: fields.name.trim() } },
+          options: {
+            data: { full_name: fields.name.trim() },
+            emailRedirectTo: window.location.origin,
+          },
         });
         if (error) throw error;
         if (data.session) setView("setup");
@@ -332,43 +336,44 @@ function AuthScreen({
     return (
       <div className="auth-page">
         <section className="auth-visual">
-          <div className="auth-brand">
-            <Logo light />
-          </div>
+          <div className="auth-brand"><Logo light /></div>
           <div className="visual-copy">
-            <div className="float-card mini">
-              <Icon name="lock" />
-              <span>Secure account recovery</span>
-            </div>
-            <h1>
-              We’ll get you
-              <br />
-              back on track.
-            </h1>
-            <p>Enter your school email and we’ll send you a secure reset link.</p>
+            <div className="float-card mini"><Icon name="lock" /><span>Secure account recovery</span></div>
+            <h1>We’ll get you<br />back on track.</h1>
+            <p>Enter your account email and Supabase will send you a secure password reset link.</p>
           </div>
-          <div className="orb orb-a" />
-          <div className="orb orb-b" />
+          <div className="orb orb-a" /><div className="orb orb-b" />
         </section>
         <section className="auth-form-panel">
           <div className="auth-form">
-            <button className="text-back" onClick={() => setShowRecovery(false)}>
+            <button type="button" className="text-back" onClick={() => { setShowRecovery(false); setAuthError(""); setAuthMessage(""); }}>
               ← Back to sign in
             </button>
             <div className="eyebrow">PASSWORD RECOVERY</div>
             <h2>Reset your password</h2>
-            <p className="form-lead">Enter the email connected to your student account.</p>
+            <p className="form-lead">We’ll email you a one-time link to choose a new password.</p>
             <label className="field">
               <span>Email address</span>
-              <input value={fields.email} onChange={(e) => update("email", e.target.value)} placeholder="you@run.edu.ng" type="email" />
+              <input value={fields.email} onChange={(e) => update("email", e.target.value)} placeholder="you@run.edu.ng" type="email" autoComplete="email" />
             </label>
-            <button className="primary wide" onClick={() => setShowRecovery(false)}>
-              Send recovery link <Icon name="arrow" size={18} />
+            {authError && <p className="auth-feedback error" role="alert">{authError}</p>}
+            {authMessage && <p className="auth-feedback success" role="status">{authMessage}</p>}
+            <button type="button" className="primary wide" disabled={busy || !fields.email.trim()} onClick={async () => {
+              setAuthError(""); setAuthMessage(""); setBusy(true);
+              try {
+                const { error } = await supabase.auth.resetPasswordForEmail(fields.email.trim(), {
+                  redirectTo: window.location.origin,
+                });
+                if (error) throw error;
+                setAuthMessage("If an account exists for that email, a password reset link has been sent. Check your inbox.");
+              } catch (error) {
+                setAuthError(error instanceof Error ? error.message : "Unable to send the reset email. Please try again.");
+              } finally {
+                setBusy(false);
+              }
+            }}>
+              {busy ? "Sending…" : "Send recovery link"} <Icon name="arrow" size={18} />
             </button>
-            <div className="success-note">
-              <Icon name="check" size={18} />
-              <span>Reset instructions will be valid for 30 minutes.</span>
-            </div>
           </div>
         </section>
       </div>
@@ -422,6 +427,8 @@ function AuthScreen({
               ? "Join other Redeemer’s University students staying organized."
               : "Your courses and timetable are waiting for you."}
           </p>
+          {authError && <p className="auth-feedback error" role="alert">{authError}</p>}
+          {authMessage && <p className="auth-feedback success" role="status">{authMessage}</p>}
           {mode === "register" && (
             <label className={`field ${submitted && !fields.name ? "invalid" : ""}`}>
               <span>Full name</span>
@@ -439,6 +446,8 @@ function AuthScreen({
               value={fields.email}
               onChange={(e) => update("email", e.target.value)}
               placeholder="you@run.edu.ng"
+              type="email"
+              autoComplete="email"
             />
             {submitted && !fields.email && <small>Enter your email or student ID.</small>}
           </label>
@@ -475,14 +484,8 @@ function AuthScreen({
               Forgot password?
             </button>
           )}
-          <button className="primary wide" type="submit">
-            {mode === "register" ? "Create account" : "Sign in"} <Icon name="arrow" size={18} />
-          </button>
-          <div className="divider">
-            <span>or continue with</span>
-          </div>
-          <button type="button" className="portal-btn">
-            <span>R</span> Redeemer’s Student Portal
+          <button className="primary wide" type="submit" disabled={busy}>
+            {busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"} <Icon name="arrow" size={18} />
           </button>
           <p className="switch-auth">
             {mode === "register" ? "Already have an account?" : "New to Student Companion?"}{" "}
@@ -499,7 +502,67 @@ function AuthScreen({
   );
 }
 
-function SetupScreen({ setView, userId }: { setView: (v: View) => void; userId: string }) {
+
+function PasswordResetScreen({ onComplete }: { onComplete: () => void }) {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    if (password.length < 6) {
+      setError("Your password must be at least 6 characters.");
+      return;
+    }
+    if (password !== confirm) {
+      setError("The passwords do not match.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) throw updateError;
+      setMessage("Your password has been updated successfully.");
+      window.setTimeout(onComplete, 900);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update your password.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="auth-page">
+      <section className="auth-visual">
+        <div className="auth-brand"><Logo light /></div>
+        <div className="visual-copy">
+          <div className="float-card mini"><Icon name="lock" /><span>Secure account recovery</span></div>
+          <h1>A fresh start,<br /><em>one secure step.</em></h1>
+          <p>Choose a new password to secure your Student Companion account.</p>
+        </div>
+        <div className="orb orb-a" /><div className="orb orb-b" />
+      </section>
+      <section className="auth-form-panel">
+        <form className="auth-form" onSubmit={submit}>
+          <div className="eyebrow">PASSWORD RECOVERY</div>
+          <h2>Choose a new password</h2>
+          <p className="form-lead">Use at least 6 characters.</p>
+          <label className="field"><span>New password</span><input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <label className="field"><span>Confirm new password</span><input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+          {error && <p className="auth-feedback error" role="alert">{error}</p>}
+          {message && <p className="auth-feedback success" role="status">{message}</p>}
+          <button className="primary wide" type="submit" disabled={busy}>{busy ? "Updating…" : "Update password"} <Icon name="arrow" size={18} /></button>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function SetupScreen({ setView, userId, onSignOut }: { setView: (v: View) => void; userId: string; onSignOut: () => void }) {
   const [step, setStep] = useState(1);
   const [department, setDepartment] = useState("Computer Science");
   const [programmes, setProgrammes] = useState<PortalOption[]>([]);
@@ -543,7 +606,7 @@ function SetupScreen({ setView, userId }: { setView: (v: View) => void; userId: 
   };
   return (
     <div className="setup-page">
-      <header className="setup-header"><Logo /><button className="quiet-btn" onClick={() => setView("signin")}>Save & exit</button></header>
+      <header className="setup-header"><Logo /><button className="quiet-btn" onClick={onSignOut}>Save & exit</button></header>
       <main className="setup-main">
         <div className="stepper"><span>STEP {step} OF 2</span><div><b className="done" /><b className={step === 2 ? "done" : ""} /></div></div>
         <div className="eyebrow">YOUR ACADEMIC PROFILE</div>
@@ -1458,11 +1521,13 @@ export default function App() {
 
   useEffect(() => {
     let alive = true;
-    const applySession = (nextSession: Session | null) => {
+    const applySession = (nextSession: Session | null, event?: string) => {
       if (!alive) return;
       setSession(nextSession);
       if (!nextSession) {
         setView("signin");
+      } else if (event === "PASSWORD_RECOVERY") {
+        setView("reset-password");
       } else {
         const savedProfile = localStorage.getItem(`run-academic-profile:${nextSession.user.id}`);
         setView(savedProfile ? "home" : "setup");
@@ -1470,8 +1535,8 @@ export default function App() {
       setAuthLoading(false);
     };
     supabase.auth.getSession().then(({ data }) => applySession(data.session));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      applySession(nextSession);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      applySession(nextSession, event);
     });
     return () => { alive = false; subscription.unsubscribe(); };
   }, []);
@@ -1487,7 +1552,11 @@ export default function App() {
 
   if (authLoading) return <div className="auth-loading">Checking your secure session…</div>;
   if (!session) return <AuthScreen mode={view === "register" ? "register" : "signin"} setView={setView} />;
-  if (view === "setup") return <SetupScreen setView={setView} userId={session.user.id} />;
+  if (view === "reset-password") return <PasswordResetScreen onComplete={() => {
+    const savedProfile = localStorage.getItem(`run-academic-profile:${session.user.id}`);
+    setView(savedProfile ? "home" : "setup");
+  }} />;
+  if (view === "setup") return <SetupScreen setView={setView} userId={session.user.id} onSignOut={signOut} />;
 
   return (
     <div className="app-shell">
