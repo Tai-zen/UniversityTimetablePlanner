@@ -67,6 +67,9 @@ try {
         if (!is_string($programme) || !is_string($level) || trim($programme) === '' || trim($level) === '') {
             respond(400, ['error' => 'programme and level are required.']);
         }
+        if (!preg_match('/^(100|200|300|400|500|600)$/', $level)) {
+            respond(400, ['error' => 'Level must be exactly 100, 200, 300, 400, 500 or 600.']);
+        }
 
         $isRefresh = $path === '/api/curriculum/refresh';
         if ($isRefresh) requireAdminKey();
