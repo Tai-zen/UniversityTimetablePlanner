@@ -2896,3 +2896,131 @@ button {
 .editor-actions > span { flex: 1; }
 .text-button { border: 0; background: transparent; cursor: pointer; font: inherit; font-size: .78rem; }
 .text-button.danger { color: #c0392b; }
+
+
+/* =========================================================
+   Responsive layout pass: tablets, small tablets and phones
+   ========================================================= */
+*, *::before, *::after { box-sizing: border-box; }
+html { width: 100%; overflow-x: clip; }
+body, #root { width: 100%; min-width: 320px; min-height: 100%; overflow-x: clip; }
+img, svg, video, canvas { max-width: 100%; }
+button, input, select, textarea { max-width: 100%; }
+.page-content, .main-area, .app-shell, .content-area,
+.dashboard-grid, .dashboard-card, .card, .panel { min-width: 0; }
+.page-content { width: 100%; }
+.table-scroll, .editor-table-wrap, .schedule-scroll, .week-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.table-scroll table, .editor-table-wrap table { white-space: nowrap; }
+pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere; }
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .sidebar { width: 220px; }
+  .main-area { margin-left: 220px; }
+  .page-content { padding-left: 24px; padding-right: 24px; }
+  .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-grid > * { min-width: 0; }
+  .welcome-row, .page-title-row { flex-wrap: wrap; }
+  .profile-layout, .exam-layout { grid-template-columns: minmax(0, 1fr); }
+  .upload-layout { grid-template-columns: minmax(0, 1fr); }
+  .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .week-grid { grid-template-columns: repeat(5, minmax(125px, 1fr)); }
+  .course-row { min-width: 0; }
+  .upcoming-item { grid-template-columns: auto minmax(0, 1fr) minmax(100px, auto); }
+  .upcoming-venue { grid-column: 2 / -1; text-align: left; }
+}
+
+@media (max-width: 760px) {
+  .sidebar { width: min( min(86vw, 320px), 320px); max-width: 86vw; }
+  .main-area { width: 100%; min-width: 0; }
+  .app-header { position: sticky; top: 0; z-index: 10; gap: 8px; }
+  .app-header > div:first-of-type { min-width: 0; flex: 1; }
+  .app-header h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-tools { flex: 0 0 auto; gap: 5px; }
+  .page-content { width: 100%; padding: 20px 14px 88px; }
+  .welcome-row, .page-title-row { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .welcome-row > *, .page-title-row > * { min-width: 0; }
+  .title-actions, .timetable-actions, .editor-actions { display: flex; flex-wrap: wrap; width: 100%; }
+  .title-actions button, .timetable-actions button, .editor-actions button { flex: 1 1 auto; }
+  .dashboard-grid, .selection-grid, .settings-grid, .detail-grid,
+  .profile-layout, .exam-layout, .upload-layout, .notification-examples {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .dashboard-grid > *, .settings-grid > *, .profile-layout > *,
+  .exam-layout > *, .upload-layout > * { min-width: 0; width: 100%; }
+  .hero-card, .dashboard-card, .settings-card, .upload-card { max-width: 100%; }
+  .hero-card { overflow: hidden; }
+  .hero-course { min-width: 0; flex-wrap: wrap; }
+  .hero-course > div:last-child { min-width: 0; flex: 1 1 180px; }
+  .hero-course h3, .course-name strong { overflow-wrap: anywhere; }
+  .meta { align-items: flex-start; }
+  .quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .quick-actions > * { min-width: 0; }
+  .course-row { min-width: 0; }
+  .course-name { min-width: 0; flex: 1; }
+  .course-name strong { display: block; font-size: 12px; line-height: 1.35; }
+  .course-name span { display: block; overflow-wrap: anywhere; }
+  .unit-pill { display: inline-flex; flex: 0 0 auto; }
+  .course-abbr { display: grid; flex: 0 0 42px; }
+  .week-grid { grid-template-columns: repeat(5, minmax(150px, 1fr)); }
+  .week-grid, .calendar-grid { min-width: 0; }
+  .schedule-list-row { min-width: 0; flex-wrap: wrap; }
+  .list-venue { display: block; }
+  .list-time { flex: 0 0 72px; }
+  .upload-card { min-height: 0; padding: 28px 16px; }
+  .upload-tips { display: block; }
+  .file-input { min-width: 0; font-size: 14px; }
+  .table-scroll { margin-inline: 0; }
+  .extracted-table { min-width: 700px; }
+  .editor-table { min-width: 900px; }
+  .editor-source-text { min-height: 125px; }
+  .exam-row { min-width: 0; flex-wrap: wrap; }
+  .exam-details { min-width: 0; flex: 1 1 180px; }
+  .exam-details div { flex-direction: row; flex-wrap: wrap; }
+  .exam-calendar { max-width: 100%; }
+  .form-grid, .field-row { grid-template-columns: minmax(0, 1fr) !important; }
+  .form-grid > *, .field-row > * { min-width: 0; width: 100%; }
+  .auth-form-panel { width: 100%; min-width: 0; }
+  .auth-form { width: 100%; max-width: 440px; }
+  .setup-main { width: 100%; }
+  .bottom-nav { min-height: calc(62px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
+  .bottom-nav button { min-width: 0; padding: 5px 2px; font-size: 9px; }
+}
+
+@media (max-width: 480px) {
+  .page-content { padding: 17px 11px 90px; }
+  .app-header { padding-inline: 11px; }
+  .welcome-row h2, .page-title-row h2 { font-size: clamp(20px, 6vw, 25px); }
+  .hero-card { padding: 18px 14px; }
+  .hero-actions { display: grid; grid-template-columns: 1fr; }
+  .hero-actions button { width: 100%; }
+  .quick-actions { grid-template-columns: 1fr 1fr; }
+  .course-row { gap: 7px; padding: 9px 7px; }
+  .course-abbr { display: none; }
+  .course-name strong { font-size: 11px; }
+  .unit-pill { display: none; }
+  .select-state { min-width: 42px; padding-inline: 6px; }
+  .upcoming-item { grid-template-columns: auto minmax(0, 1fr); }
+  .upcoming-item > svg { display: none; }
+  .upcoming-venue { grid-column: 2; }
+  .page-title-row .secondary { font-size: 12px; padding: 9px 11px; }
+  .page-title-row .secondary svg { display: none; }
+  .timetable-actions button, .editor-actions button { flex: 1 1 100%; }
+  .bottom-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .bottom-nav button { font-size: 8px; }
+  .auth-form-panel { padding: 25px 17px; }
+  .mobile-auth-brand { margin-bottom: 35px; }
+  .setup-header { padding-inline: 14px; }
+  .setup-main { padding: 28px 14px 85px; }
+  .upload-card { padding: 23px 13px; }
+}
+
+/* Respect device safe areas and prevent fixed actions covering content. */
+@supports (padding: max(0px)) {
+  .main-area { padding-bottom: max(66px, env(safe-area-inset-bottom)); }
+  .course-footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+}
