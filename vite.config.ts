@@ -33,7 +33,10 @@ react(),
       },
     },
     server: {
-      proxy: {\n        "/api": { target: process.env.API_PROXY_TARGET || "http://localhost:5000", changeOrigin: true },\n      },\n      host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
+      proxy: {
+        "/api": { target: process.env.API_PROXY_TARGET || "http://localhost:5000", changeOrigin: true },
+      },
+      host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
       port: parseInt(process.env.PORT || '8443'),
       strictPort: true,
       watch: {
@@ -100,7 +103,9 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
   const headEnd = config.customScripts?.headEnd ?? ''
   const bodyStart = config.customScripts?.bodyStart ?? ''
   const bodyEnd = config.customScripts?.bodyEnd ?? ''
-  const robotsTxt = config.robots?.index === false ? 'User-agent: *\nDisallow: /\n' : ''
+  const robotsTxt = config.robots?.index === false ? 'User-agent: *
+Disallow: /
+' : ''
 
   return {
     name: 'figma-site-configuration',
@@ -426,7 +431,8 @@ function figmaLinkedPackageSourcemaps(): Plugin {
       }
     } catch {}
     // Without a usable input map, map every line to itself.
-    const mappings = code.split('\n').map((_, i) => (i ? 'AACA' : 'AAAA'))
+    const mappings = code.split('
+').map((_, i) => (i ? 'AACA' : 'AAAA'))
     const map = { version: 3, sources: [file], sourcesContent: [code], names: [], mappings: mappings.join(';') }
     return { map, mapDir: path.dirname(file) }
   }
