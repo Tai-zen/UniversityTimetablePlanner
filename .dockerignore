@@ -1,0 +1,14 @@
+.git
+.github
+.figma
+node_modules
+dist
+build
+.cache
+.vite
+.env
+.env.*
+!.env.example
+*.log
+*-debug.log*
+.tmp-*
