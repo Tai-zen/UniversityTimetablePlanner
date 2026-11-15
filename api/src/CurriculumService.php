@@ -41,17 +41,14 @@ final class CurriculumService
     {
         $options = $this->getOptions();
         $validProgramme = false;
-        $validLevel = false;
+        $validLevel = in_array($level, ['100', '200', '300', '400', '500', '600'], true);
 
         foreach ($options['programmes'] as $item) {
             if (($item['value'] ?? null) === $programme) { $validProgramme = true; break; }
         }
-        foreach ($options['levels'] as $item) {
-            if ((string) ($item['value'] ?? '') === $level) { $validLevel = true; break; }
-        }
 
         if (!$validProgramme || !$validLevel) {
-            throw new InvalidArgumentException('The selected programme or level is not supported by the university portal.');
+            throw new InvalidArgumentException('Choose a valid programme and a level of 100, 200, 300, 400, 500 or 600.');
         }
     }
 
