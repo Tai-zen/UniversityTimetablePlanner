@@ -1,3 +1,37 @@
+/* Dashboard next activity and saved-course preview */
+.hero-next-event { position: relative; z-index: 1; min-width: 0; }
+.hero-next-event .course-tag { display: inline-block; margin-bottom: .45rem; }
+.hero-next-event h3 { margin: 0 0 .35rem; }
+.hero-next-event .meta + .meta { margin-top: .2rem; }
+.dashboard-course-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: .55rem;
+  margin: .9rem 0;
+}
+.dashboard-course-chip {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: .2rem .5rem;
+  min-width: 0;
+  padding: .65rem .75rem;
+  border: 1px solid var(--border, #e4e7ec);
+  border-radius: 9px;
+  background: var(--surface-subtle, #f8faf8);
+}
+.dashboard-course-chip strong { font-size: .82rem; }
+.dashboard-course-chip span {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--muted, #667085);
+  font-size: .76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-course-chip small { color: var(--muted, #667085); font-size: .68rem; }
+.dashboard-course-more { grid-column: 1 / -1; margin: 0; color: var(--muted, #667085); font-size: .78rem; }
+
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap");
 @import "tailwindcss";
 
