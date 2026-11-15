@@ -6,14 +6,14 @@ RUN apt-get update \
         curl \
         libcurl4-openssl-dev \
         libpq-dev \
-        libxml2-dev \\
+        libxml2-dev \
         libonig-dev \
     && docker-php-ext-install -j"$(nproc)" curl dom mbstring pdo_pgsql \
     && a2enmod rewrite headers \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
+COPY api/docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
 WORKDIR /var/www/html
 COPY . /var/www/html
 
