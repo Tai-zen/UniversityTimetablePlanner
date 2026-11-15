@@ -806,6 +806,81 @@ function AppHeader({ title, onMenu, initials }: { title: string; onMenu: () => v
   );
 }
 
+type UpcomingTimetableItem = {
+  kind: "class" | "exam";
+  entry: TimetableEntry;
+  startsAt: Date;
+};
+
+function parseTimetableDate(value: string, day: string, time: string, recurring: boolean): Date | null {
+  const now = new Date();
+  const clock = time.match(/(\\d{1,2})(?::(\\d{2}))?\\s*(AM|PM)?/i);
+  let hours = clock ? Number(clock[1]) : 9;
+  const minutes = clock?.[2] ? Number(clock[2]) : 0;
+  const meridiem = clock?.[3]?.toUpperCase();
+  if (meridiem === "PM" && hours < 12) hours += 12;
+  if (meridiem === "AM" && hours === 12) hours = 0;
+
+  const dateText = value.trim();
+  if (dateText) {
+    const cleaned = dateText.replace(/^(MON|TUE|WED|THU|FRI|SAT|SUN)(DAY)?,?\\s*/i, "").trim();
+    let parsed: Date | null = null;
+    const monthFirst = cleaned.match(/^(JANUARY|JAN|FEBRUARY|FEB|MARCH|MAR|APRIL|APR|MAY|JUNE|JUN|JULY|JUL|AUGUST|AUG|SEPTEMBER|SEP|OCTOBER|OCT|NOVEMBER|NOV|DECEMBER|DEC)\\s+(\\d{1,2})(?:,?\\s+(\\d{4}))?$/i);
+    const dayFirst = cleaned.match(/^(\\d{1,2})\\s+(JANUARY|JAN|FEBRUARY|FEB|MARCH|MAR|APRIL|APR|MAY|JUNE|JUN|JULY|JUL|AUGUST|AUG|SEPTEMBER|SEP|OCTOBER|OCT|NOVEMBER|NOV|DECEMBER|DEC)(?:,?\\s+(\\d{4}))?$/i);
+    const numeric = cleaned.match(/^(\\d{1,2})[\\/. -](\\d{1,2})(?:[\\/. -](\\d{2,4}))?$/);
+    if (monthFirst || dayFirst) {
+      const monthNames = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+      const monthText = (monthFirst?.[1] || dayFirst?.[2] || "").slice(0,3).toUpperCase();
+      const month = monthNames.indexOf(monthText);
+      const dateNumber = Number(monthFirst?.[2] || dayFirst?.[1]);
+      const yearText = monthFirst?.[3] || dayFirst?.[3];
+      let year = yearText ? Number(yearText) : now.getFullYear();
+      parsed = new Date(year, month, dateNumber, hours, minutes);
+      if (!yearText && parsed.getTime() < now.getTime() - 60_000) parsed.setFullYear(year + 1);
+    } else if (numeric) {
+      const first = Number(numeric[1]), second = Number(numeric[2]);
+      const yearText = numeric[3];
+      const year = yearText ? (Number(yearText) < 100 ? 2000 + Number(yearText) : Number(yearText)) : now.getFullYear();
+      parsed = new Date(year, second - 1, first, hours, minutes);
+      if (!yearText && parsed.getTime() < now.getTime() - 60_000) parsed.setFullYear(year + 1);
+    } else {
+      const native = new Date(cleaned);
+      if (!Number.isNaN(native.getTime())) parsed = new Date(native.getFullYear(), native.getMonth(), native.getDate(), hours, minutes);
+    }
+    if (parsed && !Number.isNaN(parsed.getTime())) return parsed;
+  }
+
+  if (!recurring || !day) return null;
+  const dayNames = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
+  const target = dayNames.indexOf(day.toLowerCase());
+  if (target < 0) return null;
+  const result = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes);
+  let offset = (target - result.getDay() + 7) % 7;
+  if (offset === 0 && result.getTime() < now.getTime()) offset = 7;
+  result.setDate(result.getDate() + offset);
+  return result;
+}
+
+function getUpcomingTimetableItems(classImport: TimetableImport | null, examImport: TimetableImport | null): UpcomingTimetableItem[] {
+  const now = new Date();
+  const items: UpcomingTimetableItem[] = [];
+  for (const [kind, timetable] of [["class", classImport], ["exam", examImport]] as const) {
+    for (const entry of timetable?.entries || []) {
+      const startsAt = parseTimetableDate(entry.date, entry.day, entry.startTime, kind === "class");
+      if (startsAt && startsAt.getTime() >= now.getTime() - 60_000) items.push({ kind, entry, startsAt });
+    }
+  }
+  return items.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()).slice(0, 6);
+}
+
+function formatUpcomingDate(date: Date): string {
+  const today = new Date();
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  if (date.toDateString() === today.toDateString()) return "Today";
+  if (date.toDateString() === tomorrow.toDateString()) return "Tomorrow";
+  return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
+
 function Home({ setView, displayName, profile }: { setView: (v: View) => void; displayName: string; profile: StudentAcademicProfile | null }) {
   const [courseCount, setCourseCount] = useState<number | null>(null);
   const [classImport, setClassImport] = useState<TimetableImport | null>(null);
@@ -860,7 +935,7 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
     return () => { active = false; };
   }, [profile?.programme, profile?.level, profile?.semester]);
 
-  const upcomingExams = (examImport?.entries || []).slice(0, 3);
+  const upcomingItems = getUpcomingTimetableItems(classImport, examImport);
 
   return (
     <div className="page-content home-page">
@@ -901,7 +976,6 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
             <p className="eyebrow">EXAM TIMETABLE</p>
             {examImport ? <>
               <div><strong>{examImport.entries.length} of your saved courses scheduled</strong><small>{examImport.fileName}</small></div>
-              {upcomingExams.map((entry, index) => <div className="dashboard-exam-row" key={entry.code + entry.date + index}><strong>{entry.code}</strong><small>{entry.date} · {entry.startTime}{entry.endTime ? ` – ${entry.endTime}` : ""}</small></div>)}
               <button className="secondary" onClick={() => setView("exam")}>View exam timetable <Icon name="chevron" /></button>
             </> : <>
               <p>No exam timetable uploaded yet.</p>
@@ -910,6 +984,24 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
           </section>
         </aside>
       </div>
+      <section className="course-section upcoming-section">
+        <div className="section-title">
+          <div><div><h3>Upcoming classes & exams</h3><p>Your next scheduled activities, in date and time order.</p></div></div>
+          <span>{upcomingItems.length} upcoming</span>
+        </div>
+        {dashboardLoading ? <p>Loading your upcoming schedule…</p> : upcomingItems.length ? (
+          <div className="upcoming-list">
+            {upcomingItems.map(({ kind, entry, startsAt }, index) => (
+              <button className="upcoming-item" key={`${kind}-${entry.code}-${startsAt.toISOString()}-${index}`} onClick={() => setView(kind)}>
+                <span className={`upcoming-kind ${kind}`}>{kind === "exam" ? "EXAM" : "CLASS"}</span>
+                <span className="upcoming-main"><strong>{entry.code}{entry.title ? ` · ${entry.title}` : ""}</strong><small>{formatUpcomingDate(startsAt)} · {startsAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{entry.endTime ? ` – ${entry.endTime}` : ""}</small></span>
+                <span className="upcoming-venue">{entry.venue || "Venue not specified"}</span>
+                <Icon name="chevron" size={17}/>
+              </button>
+            ))}
+          </div>
+        ) : <p>{classImport || examImport ? "No future classes or exams could be identified from your saved timetable entries." : "Upload your class or exam timetable to see upcoming activities here."}</p>}
+      </section>
       <section className="tip-banner"><span><Icon name="bell" /></span><div><strong>Keep your timetable up to date</strong><p>Replace an uploaded document whenever your department publishes a revised schedule.</p></div><button onClick={() => setView("notifications")}>Notification settings</button></section>
     </div>
   );
