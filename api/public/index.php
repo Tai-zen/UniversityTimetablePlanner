@@ -7,6 +7,8 @@ require_once __DIR__ . '/../src/CurriculumRepository.php';
 require_once __DIR__ . '/../src/PortalClient.php';
 require_once __DIR__ . '/../src/CurriculumParser.php';
 require_once __DIR__ . '/../src/CurriculumService.php';
+require_once __DIR__ . '/../src/TimetableImportRepository.php';
+require_once __DIR__ . '/../src/TimetableDocumentExtractor.php';
 
 Config::load();
 
@@ -42,18 +44,20 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
-    // Keep the health endpoint available even before database credentials are configured.
     if ($method === 'GET' && $path === '/api/health') {
         respond(200, ['status' => 'ok', 'service' => 'RUN curriculum API']);
     }
 
-    // Student-facing curriculum endpoints require a valid Supabase Auth access token.
-    if (($method === 'GET' && $path === '/api/curriculum/options') || ($method === 'POST' && $path === '/api/curriculum')) {
-        requireSupabaseUser();
-    }
+    $studentEndpoint =
+        ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable'], true))
+        || ($method === 'POST' && in_array($path, ['/api/curriculum', '/api/timetable/import'], true));
 
-    $repository = new CurriculumRepository(Database::connection());
+    $authenticatedUserId = $studentEndpoint ? requireSupabaseUser() : null;
+
+    $db = Database::connection();
+    $repository = new CurriculumRepository($db);
     $service = new CurriculumService($repository, new PortalClient(), new CurriculumParser());
+    $timetableRepository = new TimetableImportRepository($db);
     $body = json_decode(file_get_contents('php://input') ?: '{}', true);
     if (!is_array($body)) $body = [];
 
@@ -77,7 +81,7 @@ try {
         $service->validateSelection($programme, $level);
         $result = $service->getCurriculum($programme, $level, $isRefresh);
         if ($isRefresh && ($result['stale'] ?? false)) {
-            respond(502, $result + ['error' => 'Refresh failed; the previous cached curriculum was retained.']);
+            respond(502, $result + ['error' => 'Refresh failed; the previous database curriculum was retained.']);
         }
         respond(200, $result);
     }
@@ -92,6 +96,34 @@ try {
     if ($method === 'GET' && $path === '/api/curriculum/logs') {
         requireAdminKey();
         respond(200, ['logs' => $repository->recentLogs()]);
+    }
+
+    if ($method === 'GET' && $path === '/api/timetable') {
+        $type = $_GET['type'] ?? '';
+        if (!in_array($type, ['class', 'exam'], true)) {
+            respond(400, ['error' => 'Timetable type must be class or exam.']);
+        }
+        respond(200, ['import' => $timetableRepository->getLatest((string) $authenticatedUserId, $type)]);
+    }
+
+    if ($method === 'POST' && $path === '/api/timetable/import') {
+        $type = $_POST['type'] ?? '';
+        if (!in_array($type, ['class', 'exam'], true)) {
+            respond(400, ['error' => 'Timetable type must be class or exam.']);
+        }
+        if (!isset($_FILES['file']) || !is_array($_FILES['file'])) {
+            respond(400, ['error' => 'Choose a timetable document to upload.']);
+        }
+
+        $extracted = (new TimetableDocumentExtractor())->extract($_FILES['file']);
+        $saved = $timetableRepository->save(
+            (string) $authenticatedUserId,
+            $type,
+            $extracted['fileName'],
+            $extracted['extractedText'],
+            $extracted['entries']
+        );
+        respond(200, ['import' => $saved, 'message' => 'The timetable was extracted and saved to your account.']);
     }
 
     respond(404, ['error' => 'API route not found.']);
@@ -115,13 +147,10 @@ function requireAdminKey(): void
 }
 
 /**
- * Verify the bearer token with Supabase Auth. The publishable key is public
- * project configuration; the user's access token is what proves identity.
+ * Verify the bearer token with Supabase Auth and return its authenticated user ID.
  */
-function requireSupabaseUser(): void
+function requireSupabaseUser(): string
 {
-    // Apache/Render may expose Authorization under a redirected server variable
-    // instead of HTTP_AUTHORIZATION. Check the common locations before rejecting.
     $authorization =
         $_SERVER['HTTP_AUTHORIZATION']
         ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
@@ -137,7 +166,7 @@ function requireSupabaseUser(): void
     }
 
     if (!preg_match('/^Bearer\s+(.+)$/i', trim($authorization), $matches)) {
-        respond(401, ['error' => 'Please sign in to access the curriculum.']);
+        respond(401, ['error' => 'Please sign in to access this resource.']);
     }
 
     $baseUrl = rtrim(Config::get('SUPABASE_URL', '') ?? '', '/');
@@ -165,12 +194,13 @@ function requireSupabaseUser(): void
     curl_close($handle);
 
     if ($response === false || $status !== 200) {
-        if ($curlError !== '') {
-            error_log('Supabase Auth verification failed: ' . $curlError);
-        }
-
-        respond(401, [
-            'error' => 'Your session is invalid or has expired. Please sign in again.'
-        ]);
+        if ($curlError !== '') error_log('Supabase Auth verification failed: ' . $curlError);
+        respond(401, ['error' => 'Your session is invalid or has expired. Please sign in again.']);
     }
+
+    $user = json_decode($response, true);
+    if (!is_array($user) || !isset($user['id']) || !is_string($user['id'])) {
+        respond(401, ['error' => 'Supabase did not return a valid signed-in user.']);
+    }
+    return $user['id'];
 }
