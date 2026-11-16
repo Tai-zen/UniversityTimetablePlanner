@@ -661,6 +661,7 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
   const allAcademicProgrammes = Object.values(FACULTY_DICTIONARY).flat();
   const allDepartments = allAcademicProgrammes;
   const programmeMatches = allAcademicProgrammes
+    .filter((name) => !department || normalizeAcademicName(name) === normalizeAcademicName(department))
     .map((name) => ({
       name,
       portalOption: programmes.find((item) => {
@@ -679,6 +680,8 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
     setDepartment(cleanedValue);
     const nextFaculty = findFaculty(cleanedValue);
     setFaculty(nextFaculty);
+    setProgramme("");
+    setProgrammeName("");
     const match = programmes.find((item) =>
       normalizeAcademicName(item.label) === normalizeAcademicName(cleanedValue)
       || normalizeAcademicName(item.label).includes(normalizeAcademicName(cleanedValue))
