@@ -3167,3 +3167,128 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
     padding-bottom: calc(90px + env(safe-area-inset-bottom));
   }
 }
+
+
+/* App-wide dark appearance */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e7eee9;
+  --muted: #a2b0a7;
+  --green: #173f2d;
+  --green-2: #63b889;
+  --lime: #d9f36a;
+  --cream: #101713;
+  --line: #2b3931;
+  --orange: #f08a60;
+  background: #101713;
+  color: var(--ink);
+}
+:root[data-theme="dark"] body { background: #101713; color: var(--ink); }
+:root[data-theme="dark"] .app-shell,
+:root[data-theme="dark"] .main-area,
+:root[data-theme="dark"] .page-content { background: #101713; color: var(--ink); }
+:root[data-theme="dark"] .app-header,
+:root[data-theme="dark"] .sidebar,
+:root[data-theme="dark"] .bottom-nav,
+:root[data-theme="dark"] .profile-card,
+:root[data-theme="dark"] .account-links,
+:root[data-theme="dark"] .settings-card,
+:root[data-theme="dark"] .course-section,
+:root[data-theme="dark"] .timetable-card,
+:root[data-theme="dark"] .upload-card,
+:root[data-theme="dark"] .preview-section,
+:root[data-theme="dark"] .theme-setting-card {
+  background: #18231d;
+  color: var(--ink);
+  border-color: #2b3931;
+}
+:root[data-theme="dark"] .hero-card { background: linear-gradient(135deg, #173f2d, #1b3026); }
+:root[data-theme="dark"] .secondary,
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] .field input,
+:root[data-theme="dark"] .field select,
+:root[data-theme="dark"] .field textarea {
+  background: #202d25;
+  color: #e7eee9;
+  border-color: #3a4a40;
+}
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder { color: #87978d; }
+:root[data-theme="dark"] .secondary { color: #dce8df; }
+:root[data-theme="dark"] .course-row,
+:root[data-theme="dark"] .detail-grid > div,
+:root[data-theme="dark"] .account-links > button,
+:root[data-theme="dark"] .change-academic,
+:root[data-theme="dark"] .notification-item,
+:root[data-theme="dark"] .timetable-row,
+:root[data-theme="dark"] .dashboard-course-chip {
+  background: #202d25;
+  color: var(--ink);
+  border-color: #34443a;
+}
+:root[data-theme="dark"] .dashboard-course-chip,
+:root[data-theme="dark"] .course-row span,
+:root[data-theme="dark"] .detail-grid span,
+:root[data-theme="dark"] .page-title-row p,
+:root[data-theme="dark"] .profile-hero p,
+:root[data-theme="dark"] .theme-setting-copy small { color: var(--muted); }
+:root[data-theme="dark"] .sidebar nav button,
+:root[data-theme="dark"] .sidebar-footer button { color: #c4d1c8; }
+:root[data-theme="dark"] .sidebar nav button.active { background: #254b37; color: #d9f36a; }
+:root[data-theme="dark"] .bottom-nav button { color: #aab8af; }
+:root[data-theme="dark"] .bottom-nav button.active { color: #d9f36a; }
+:root[data-theme="dark"] .app-header-tagline { color: #9baa9f; }
+:root[data-theme="dark"] .import-status,
+:root[data-theme="dark"] .import-note,
+:root[data-theme="dark"] .semester-chip { background: #202d25; color: var(--ink); border-color: #34443a; }
+:root[data-theme="dark"] .primary { background: #276344; color: #fff; }
+:root[data-theme="dark"] .primary:hover { background: #327b54; }
+:root[data-theme="dark"] .theme-switch { background: #526157; }
+:root[data-theme="dark"] .theme-switch.enabled { background: #347b53; }
+:root[data-theme="dark"] .auth-loading { background: #101713; color: var(--ink); }
+.theme-setting-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.theme-setting-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: #eaf2ec;
+  color: #176c47;
+}
+.theme-setting-copy { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.theme-setting-copy strong { font-size: .92rem; }
+.theme-setting-copy small { color: #6f7973; font-size: .78rem; }
+.theme-switch {
+  width: 48px;
+  height: 28px;
+  flex: 0 0 48px;
+  padding: 3px;
+  border: 0;
+  border-radius: 20px;
+  background: #c6cec8;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+.theme-switch span {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px #0003;
+  transition: transform .2s ease;
+}
+.theme-switch.enabled { background: #28734e; }
+.theme-switch.enabled span { transform: translateX(20px); }
+.theme-switch:focus-visible { outline: 2px solid var(--green-2); outline-offset: 3px; }
