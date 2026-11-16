@@ -21,6 +21,12 @@ type StudentAcademicProfile = { faculty: string; department: string; programme: 
 type TimetableEntry = { code: string; title: string; day: string; date: string; startTime: string; endTime: string; venue: string; rawLine: string };
 type TimetableImport = { type: "class" | "exam"; fileName: string; extractedText: string; entries: TimetableEntry[]; updatedAt: string };
 
+function cleanText(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+function cleanEmail(value: string): string {
+  return cleanText(value).toLowerCase();
+}
 function getInitials(name: string): string {
   return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "S";
 }
@@ -326,10 +332,10 @@ function AuthScreen({
     try {
       if (mode === "register") {
         const { data, error } = await supabase.auth.signUp({
-          email: fields.email.trim(),
+          email: cleanEmail(fields.email),
           password: fields.password,
           options: {
-            data: { full_name: fields.name.trim() },
+            data: { full_name: cleanText(fields.name) },
             emailRedirectTo: window.location.origin,
           },
         });
@@ -338,7 +344,7 @@ function AuthScreen({
         else setAuthMessage("Account created. Check your email for the confirmation link, then sign in.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
-          email: fields.email.trim(),
+          email: cleanEmail(fields.email),
           password: fields.password,
         });
         if (error) throw error;
@@ -384,7 +390,7 @@ function AuthScreen({
             <button type="button" className="primary wide" disabled={busy || !fields.email.trim()} onClick={async () => {
               setAuthError(""); setAuthMessage(""); setBusy(true);
               try {
-                const { error } = await supabase.auth.resetPasswordForEmail(fields.email.trim(), {
+                const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail(fields.email), {
                   redirectTo: window.location.origin,
                 });
                 if (error) throw error;
@@ -669,13 +675,14 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
   const selectedProgramme = programmeMatches.find((item) => item.name === programmeName);
   const matchingProgramme = selectedProgramme?.portalOption;
   const handleDepartmentChange = (value: string) => {
-    setDepartment(value);
-    const nextFaculty = findFaculty(value);
+    const cleanedValue = cleanText(value);
+    setDepartment(cleanedValue);
+    const nextFaculty = findFaculty(cleanedValue);
     setFaculty(nextFaculty);
     const match = programmes.find((item) =>
-      normalizeAcademicName(item.label) === normalizeAcademicName(value)
-      || normalizeAcademicName(item.label).includes(normalizeAcademicName(value))
-      || normalizeAcademicName(value).includes(normalizeAcademicName(item.label))
+      normalizeAcademicName(item.label) === normalizeAcademicName(cleanedValue)
+      || normalizeAcademicName(item.label).includes(normalizeAcademicName(cleanedValue))
+      || normalizeAcademicName(cleanedValue).includes(normalizeAcademicName(item.label))
     );
     if (match) {
       const dictionaryMatch = allAcademicProgrammes.find((item) =>
@@ -687,16 +694,17 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
     }
   };
   const handleProgrammeChange = (value: string) => {
-    setProgrammeName(value);
+    const cleanedValue = cleanText(value);
+    setProgrammeName(cleanedValue);
     const match = programmeMatches.find((item) =>
-      normalizeAcademicName(item.name) === normalizeAcademicName(value)
+      normalizeAcademicName(item.name) === normalizeAcademicName(cleanedValue)
     );
     setProgramme(match?.portalOption.value || "");
   };
 
   const saveProfile = async () => {
     setError("");
-    if (!department.trim() || !faculty) {
+    if (!cleanText(department) || !faculty) {
       setError("Choose a department from the faculty dictionary.");
       return;
     }
@@ -714,14 +722,14 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
       const { error: saveError } = await supabase.from("student_profiles").upsert({
         user_id: userId,
         faculty,
-        department: department.trim(),
-        programme,
-        programme_label: selectedProgramme.label,
-        level,
-        semester,
+        department: cleanText(department),
+        programme: cleanText(programme),
+        programme_label: cleanText(selectedProgramme.label),
+        level: cleanText(level),
+        semester: cleanText(semester).toUpperCase(),
       }, { onConflict: "user_id" });
       if (saveError) throw saveError;
-      onProfileSaved({ faculty, department: department.trim(), programme, programme_label: selectedProgramme.label, level, semester });
+      onProfileSaved({ faculty, department: cleanText(department), programme: cleanText(programme), programme_label: cleanText(selectedProgramme.label), level: cleanText(level), semester: cleanText(semester).toUpperCase() });
       setView("courses");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save your academic profile.");
@@ -740,8 +748,10 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
         {loading ? <p>Loading your profile and university programmes…</p> : <div className="setup-fields">
           <label className="field">
             <span>Department (type or select)</span>
-            <input list="run-departments" value={department} onChange={(event) => handleDepartmentChange(event.target.value)} placeholder="Start typing your department" />
-            <datalist id="run-departments">{allDepartments.map((item) => <option key={item} value={item} />)}</datalist>
+            <select value={department} onChange={(event) => handleDepartmentChange(event.target.value)}>
+              <option value="">Select your department</option>
+              {allDepartments.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
           </label>
           <label className="field">
             <span>Faculty</span>
@@ -749,15 +759,10 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
           </label>
           <label className="field">
             <span>Programme (type or select)</span>
-            <input
-              list="run-programmes"
-              value={programmeName}
-              onChange={(event) => handleProgrammeChange(event.target.value)}
-              placeholder="Start typing your programme"
-            />
-            <datalist id="run-programmes">
-              {allAcademicProgrammes.map((item) => <option key={item} value={item} />)}
-            </datalist>
+            <select value={programmeName} onChange={(event) => handleProgrammeChange(event.target.value)} disabled={!department || !programmeMatches.length}>
+              <option value="">Select your programme</option>
+              {programmeMatches.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+            </select>
             {matchingProgramme
               ? <small>Matched to the university portal programme: {matchingProgramme.label}.</small>
               : <small>Select a programme listed in the academic dictionary.</small>}
@@ -1296,7 +1301,11 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
     try {
       const result = await timetableRequest<{ import: TimetableImport }>("/edit", {
         method: "POST",
-        body: JSON.stringify({ type, extractedText: editedText, entries: validEntries }),
+        body: JSON.stringify({ type, extractedText: cleanText(editedText), entries: validEntries.map((entry) => ({
+          ...entry, code: cleanText(entry.code).toUpperCase(), title: cleanText(entry.title),
+          day: cleanText(entry.day), date: cleanText(entry.date), startTime: cleanText(entry.startTime),
+          endTime: cleanText(entry.endTime), venue: cleanText(entry.venue), rawLine: cleanText(entry.rawLine),
+        })) }),
       });
       setSaved(result.import);
       setEditing(false);
