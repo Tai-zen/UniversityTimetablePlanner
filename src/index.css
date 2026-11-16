@@ -3143,3 +3143,27 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
   outline: 2px solid var(--green-2, #28734e);
   outline-offset: 2px;
 }
+
+
+/* Keep the mobile navigation anchored to the viewport while scrolling. */
+@media (max-width: 760px) {
+  .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: calc(65px + env(safe-area-inset-bottom));
+    padding: 0 0 env(safe-area-inset-bottom);
+    box-sizing: border-box;
+    z-index: 1000;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .main-area {
+    padding-bottom: calc(65px + env(safe-area-inset-bottom));
+  }
+  .page-content {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+}
