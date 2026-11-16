@@ -124,7 +124,9 @@ type IconName =
   | "grid"
   | "list"
   | "eye"
-  | "eye-off";
+  | "eye-off"
+  | "moon"
+  | "sun";
 
 const paths: Record<IconName, React.ReactNode> = {
   home: (
@@ -245,6 +247,8 @@ const paths: Record<IconName, React.ReactNode> = {
       <circle cx="12" cy="12" r="3" />
     </>
   ),
+  moon: <path d="M20.9 13A8.5 8.5 0 0 1 11 3.1 8.5 8.5 0 1 0 20.9 13Z" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
   "eye-off": (
     <>
       <path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" />
@@ -1494,13 +1498,15 @@ function Notifications() {
   );
 }
 
-function Profile({ setView, onSignOut, displayName, email, initials, profile }: {
+function Profile({ setView, onSignOut, displayName, email, initials, profile, darkMode, onToggleDarkMode }: {
   setView: (v: View) => void;
   onSignOut: () => void;
   displayName: string;
   email: string;
   initials: string;
   profile: StudentAcademicProfile | null;
+  darkMode: boolean;
+  onToggleDarkMode: () => void;
 }) {
   return (
     <div className="page-content profile-page">
@@ -1522,6 +1528,11 @@ function Profile({ setView, onSignOut, displayName, email, initials, profile }: 
           <button className="change-academic" onClick={() => setView("setup")}><Icon name="book" /><span><strong>Academic profile</strong><small>Update your programme, level or semester</small></span><Icon name="chevron" /></button>
         </section>
         <aside className="account-links">
+          <section className="theme-setting-card">
+            <div className="theme-setting-icon"><Icon name={darkMode ? "moon" : "sun"} /></div>
+            <div className="theme-setting-copy"><strong>Dark theme</strong><small>{darkMode ? "Dark appearance is enabled" : "Use a darker appearance across the app"}</small></div>
+            <button type="button" className={`theme-switch ${darkMode ? "enabled" : ""}`} role="switch" aria-checked={darkMode} aria-label="Toggle dark theme" onClick={onToggleDarkMode}><span /></button>
+          </section>
           <button onClick={() => setView("notifications")}><Icon name="bell" /><span><strong>Notification settings</strong><small>Manage your reminders</small></span><Icon name="chevron" /></button>
           <button className="danger" onClick={onSignOut}><Icon name="logout" /><span><strong>Sign out</strong><small>Sign out of this account</small></span></button>
         </aside>
@@ -1536,6 +1547,14 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [academicProfile, setAcademicProfile] = useState<StudentAcademicProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [darkMode, setDarkMode] = useState(() => window.localStorage.getItem("academic-planner-theme") === "dark");
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+    window.localStorage.setItem("academic-planner-theme", darkMode ? "dark" : "light");
+  }, [darkMode]);
+
+  const toggleDarkMode = () => setDarkMode((current) => !current);
 
   useEffect(() => {
     let alive = true;
@@ -1603,7 +1622,7 @@ export default function App() {
         {view === "class" && <ClassTimetable />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
-        {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} />}
+        {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} darkMode={darkMode} onToggleDarkMode={toggleDarkMode} />}
       </main>
       <nav className="bottom-nav">
         {navItems.slice(0, 5).map((item) => (
