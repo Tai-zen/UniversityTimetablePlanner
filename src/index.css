@@ -3292,3 +3292,149 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
 .theme-switch.enabled { background: #28734e; }
 .theme-switch.enabled span { transform: translateX(20px); }
 .theme-switch:focus-visible { outline: 2px solid var(--green-2); outline-offset: 3px; }
+
+
+/* Complete dark-theme coverage for authentication and academic-profile setup.
+   These screens render outside .app-shell, so they need their own surfaces. */
+:root[data-theme="dark"] .auth-page,
+:root[data-theme="dark"] .auth-form-panel,
+:root[data-theme="dark"] .setup-page {
+  background: #101713;
+  color: var(--ink);
+}
+:root[data-theme="dark"] .auth-form-panel {
+  background: #141e18;
+}
+:root[data-theme="dark"] .setup-header {
+  background: #18231d;
+  border-bottom-color: var(--line);
+}
+:root[data-theme="dark"] .setup-header .logo-text {
+  color: #e7eee9;
+}
+:root[data-theme="dark"] .quiet-btn {
+  color: #c0cec4;
+}
+:root[data-theme="dark"] .setup-main,
+:root[data-theme="dark"] .auth-form {
+  color: var(--ink);
+}
+:root[data-theme="dark"] .setup-main h2,
+:root[data-theme="dark"] .auth-form h2 {
+  color: #edf4ef;
+}
+:root[data-theme="dark"] .setup-main > p,
+:root[data-theme="dark"] .form-lead {
+  color: #a2b0a7;
+}
+:root[data-theme="dark"] .setup-page .eyebrow,
+:root[data-theme="dark"] .auth-page .eyebrow {
+  color: #a5b5aa;
+}
+:root[data-theme="dark"] .setup-page .field > span,
+:root[data-theme="dark"] .auth-page .field > span {
+  color: #d4dfd7;
+}
+:root[data-theme="dark"] .setup-page .field input,
+:root[data-theme="dark"] .setup-page .field select,
+:root[data-theme="dark"] .setup-page .select-like,
+:root[data-theme="dark"] .auth-page .field input,
+:root[data-theme="dark"] .auth-page .field select,
+:root[data-theme="dark"] .auth-page .field textarea {
+  color: #edf4ef;
+  background: #202d25;
+  border-color: #405247;
+}
+:root[data-theme="dark"] .setup-page .field select option,
+:root[data-theme="dark"] .auth-page .field select option {
+  color: #edf4ef;
+  background: #202d25;
+}
+:root[data-theme="dark"] .setup-page .field input::placeholder,
+:root[data-theme="dark"] .auth-page .field input::placeholder {
+  color: #94a49a;
+}
+:root[data-theme="dark"] .setup-page .field input:focus,
+:root[data-theme="dark"] .setup-page .field select:focus,
+:root[data-theme="dark"] .auth-page .field input:focus,
+:root[data-theme="dark"] .auth-page .field select:focus {
+  border-color: #63b889;
+  box-shadow: 0 0 0 3px #63b88926;
+}
+:root[data-theme="dark"] .setup-page .selection-card,
+:root[data-theme="dark"] .setup-page .search-box {
+  color: var(--ink);
+  background: #18231d;
+  border-color: var(--line);
+}
+:root[data-theme="dark"] .setup-page .selection-card:hover,
+:root[data-theme="dark"] .setup-page .selection-card.selected {
+  background: #20392b;
+  border-color: #63b889;
+}
+:root[data-theme="dark"] .setup-page .selection-card .selection-icon {
+  color: #a9d7b8;
+  background: #263b2e;
+}
+:root[data-theme="dark"] .setup-page .import-note,
+:root[data-theme="dark"] .setup-page .import-status {
+  color: #e1eee5;
+  background: #1b3024;
+  border-color: #345640;
+}
+:root[data-theme="dark"] .setup-page .import-note p,
+:root[data-theme="dark"] .setup-page .import-status p {
+  color: #a9b9ae;
+}
+:root[data-theme="dark"] .setup-page .stepper span {
+  color: #a2b0a7;
+}
+:root[data-theme="dark"] .setup-page .stepper b {
+  background: #34443a;
+}
+:root[data-theme="dark"] .setup-page .stepper b.done {
+  background: #63b889;
+}
+:root[data-theme="dark"] .auth-page .portal-btn {
+  color: #e7eee9;
+  background: #202d25;
+  border-color: #3a4a40;
+}
+:root[data-theme="dark"] .auth-page .switch-auth {
+  color: #a2b0a7;
+}
+:root[data-theme="dark"] .auth-page .password-visibility-toggle {
+  color: #a9b8ae;
+}
+:root[data-theme="dark"] .auth-page .password-visibility-toggle:hover {
+  color: #d9f36a;
+  background: #2a3a30;
+}
+:root[data-theme="dark"] .auth-page .success-note {
+  color: #a9d7b8;
+  background: #1b3024;
+}
+:root[data-theme="dark"] .setup-page .field small,
+:root[data-theme="dark"] .auth-page .field small {
+  color: #ff9992;
+}
+:root[data-theme="dark"] .auth-feedback.success {
+  color: #a9d7b8;
+  background: #1b3024;
+  border-color: #345640;
+}
+:root[data-theme="dark"] .auth-feedback.error {
+  color: #ffaaa4;
+  background: #3a2422;
+  border-color: #70403b;
+}
+:root[data-theme="dark"] .setup-page .setup-actions .secondary,
+:root[data-theme="dark"] .auth-page .secondary {
+  color: #e7eee9;
+  background: #202d25;
+  border-color: #405247;
+}
+:root[data-theme="dark"] .setup-page .select-like {
+  color: #c4d1c8;
+  background: #202d25;
+}
