@@ -3106,3 +3106,16 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
   }
   .timetable-management-actions button { width: 100%; justify-content: center; }
 }
+
+/* Keep the saved-course panel compact and use its available width for course previews. */
+.dashboard-grid { align-items: start; }
+.today-card { align-self: start; min-height: 0; }
+.dashboard-course-preview {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+}
+.dashboard-course-chip { min-height: 66px; }
+.hero-next-event { max-width: min(100%, 560px); }
+@media (max-width: 640px) {
+  .dashboard-course-preview { grid-template-columns: 1fr; }
+}
