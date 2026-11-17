@@ -127,6 +127,10 @@ try {
         $existing = $timetableRepository->getLatest((string) $authenticatedUserId, $type);
         if (!$existing) respond(404, ['error' => 'Upload a timetable before editing it.']);
 
+        $selectedLookup = array_fill_keys(
+            $timetableRepository->getSelectedCourseCodes((string) $authenticatedUserId),
+            true
+        );
         $selectedLookup = array_fill_keys(array_map(
             static fn(string $code): string => strtoupper((string) preg_replace('/[^A-Z0-9]/i', '', $code)),
             $timetableRepository->getSelectedCourseCodes((string) $authenticatedUserId)

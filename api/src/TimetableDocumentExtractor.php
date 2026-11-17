@@ -203,6 +203,13 @@ final class TimetableDocumentExtractor
             $line = trim(preg_replace('/[ \t]+/u', ' ', $rawLine) ?? $rawLine);
             if ($line === '') continue;
 
+            // In class timetables, any parenthesised text is the venue.
+            $bracketVenue = '';
+            if (preg_match_all('/\\(([^()]*)\\)/u', $line, $venueMatches) && !empty($venueMatches[1])) {
+                $bracketVenue = trim(implode(' ', array_map('trim', $venueMatches[1])));
+                $line = trim(preg_replace('/\\s*\\([^()]*\\)\\s*/u', ' ', $line) ?? $line);
+            }
+
             // Date-first four-column exam timetable: Date | Course | Time | Venue.
             if (preg_match(
                 '/^((?:MON|TUE|WED|THU|FRI|SAT|SUN)[A-Z]*,?\\s+\\d{1,2}\\s+[A-Z]{3,9}(?:\\s+\\d{4})?)\\s+([A-Z]{2,8}\\s*\\d{3,4}[A-Z]?)\\s+(\\d{1,2}(?::\\d{2})?\\s*(?:AM|PM)\\s*[–—-]\\s*\\d{1,2}(?::\\d{2})?\\s*(?:AM|PM))\\s+(.+)$/i',
@@ -241,14 +248,14 @@ final class TimetableDocumentExtractor
 
             $codeRaw = $codeMatch[1][0];
             $code = strtoupper(preg_replace('/[\s-]+/', ' ', $codeRaw) ?? $codeRaw);
-            $cells = preg_split('/\s{2,}|\s*\|\s*/u', trim($rawLine)) ?: [$line];
+            $cells = preg_split('/\s{2,}|\s*\|\s*/u', trim($line)) ?: [$line];
             if (count($cells) < 2) $cells = [$line];
 
             $day = $currentDay;
             $date = $currentDate;
             $startTime = '';
             $endTime = '';
-            $venue = '';
+            $venue = $bracketVenue;
             $titleParts = [];
 
             foreach ($cells as $cell) {
