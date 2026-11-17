@@ -131,6 +131,10 @@ try {
             $timetableRepository->getSelectedCourseCodes((string) $authenticatedUserId),
             true
         );
+        $selectedLookup = array_fill_keys(array_map(
+            static fn(string $code): string => strtoupper((string) preg_replace('/[^A-Z0-9]/i', '', $code)),
+            $timetableRepository->getSelectedCourseCodes((string) $authenticatedUserId)
+        ), true);
         $cleanEntries = [];
         foreach ($entries as $entry) {
             if (!is_array($entry)) continue;
@@ -178,7 +182,13 @@ try {
             respond(400, ['error' => 'No saved courses were found for your current semester. Save your course selection before uploading a timetable.']);
         }
 
-        $selectedLookup = array_fill_keys($selectedCodes, true);
+        // Normalize saved codes exactly as extracted codes are normalized below.
+        // Saved course codes commonly contain spaces (e.g. "CSC 301"), while
+        // extracted codes are compared without spaces (e.g. "CSC301").
+        $selectedLookup = array_fill_keys(array_map(
+            static fn(string $code): string => strtoupper((string) preg_replace('/[^A-Z0-9]/i', '', $code)),
+            $selectedCodes
+        ), true);
         $matchedEntries = array_values(array_filter(
             $extracted['entries'],
             static function (array $entry) use ($selectedLookup): bool {

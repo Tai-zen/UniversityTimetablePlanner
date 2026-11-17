@@ -21,6 +21,12 @@ type StudentAcademicProfile = { faculty: string; department: string; programme: 
 type TimetableEntry = { code: string; title: string; day: string; date: string; startTime: string; endTime: string; venue: string; rawLine: string };
 type TimetableImport = { type: "class" | "exam"; fileName: string; extractedText: string; entries: TimetableEntry[]; updatedAt: string };
 
+function cleanText(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+function cleanEmail(value: string): string {
+  return cleanText(value).toLowerCase();
+}
 function getInitials(name: string): string {
   return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "S";
 }
@@ -116,7 +122,11 @@ type IconName =
   | "menu"
   | "close"
   | "grid"
-  | "list";
+  | "list"
+  | "eye"
+  | "eye-off"
+  | "moon"
+  | "sun";
 
 const paths: Record<IconName, React.ReactNode> = {
   home: (
@@ -231,6 +241,20 @@ const paths: Record<IconName, React.ReactNode> = {
       <circle cx="4" cy="18" r="1" />
     </>
   ),
+  eye: (
+    <>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  moon: <path d="M20.9 13A8.5 8.5 0 0 1 11 3.1 8.5 8.5 0 1 0 20.9 13Z" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
+  "eye-off": (
+    <>
+      <path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+      <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.1 0 2.1-.2 3-.6" />
+    </>
+  ),
 };
 
 function Icon({
@@ -293,6 +317,8 @@ function AuthScreen({
 }) {
   const [submitted, setSubmitted] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [fields, setFields] = useState({ name: "", email: "", password: "", confirm: "" });
   const update = (key: keyof typeof fields, value: string) =>
     setFields({ ...fields, [key]: value });
@@ -310,10 +336,10 @@ function AuthScreen({
     try {
       if (mode === "register") {
         const { data, error } = await supabase.auth.signUp({
-          email: fields.email.trim(),
+          email: cleanEmail(fields.email),
           password: fields.password,
           options: {
-            data: { full_name: fields.name.trim() },
+            data: { full_name: cleanText(fields.name) },
             emailRedirectTo: window.location.origin,
           },
         });
@@ -322,7 +348,7 @@ function AuthScreen({
         else setAuthMessage("Account created. Check your email for the confirmation link, then sign in.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
-          email: fields.email.trim(),
+          email: cleanEmail(fields.email),
           password: fields.password,
         });
         if (error) throw error;
@@ -368,7 +394,7 @@ function AuthScreen({
             <button type="button" className="primary wide" disabled={busy || !fields.email.trim()} onClick={async () => {
               setAuthError(""); setAuthMessage(""); setBusy(true);
               try {
-                const { error } = await supabase.auth.resetPasswordForEmail(fields.email.trim(), {
+                const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail(fields.email), {
                   redirectTo: window.location.origin,
                 });
                 if (error) throw error;
@@ -453,13 +479,18 @@ function AuthScreen({
           </label>
           <label className={`field ${submitted && fields.password.length < 6 ? "invalid" : ""}`}>
             <span>Password</span>
-            <input
-              value={fields.password}
-              onChange={(e) => update("password", e.target.value)}
-              placeholder="At least 6 characters"
-              type="password"
-              autoComplete={mode === "register" ? "new-password" : "current-password"}
-            />
+            <div className="password-input-wrap">
+              <input
+                value={fields.password}
+                onChange={(e) => update("password", e.target.value)}
+                placeholder="At least 6 characters"
+                type={showPassword ? "text" : "password"}
+                autoComplete={mode === "register" ? "new-password" : "current-password"}
+              />
+              <button type="button" className="password-visibility-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>
+                <Icon name={showPassword ? "eye-off" : "eye"} size={18} />
+              </button>
+            </div>
             {submitted && fields.password.length < 6 && (
               <small>Password must be at least 6 characters.</small>
             )}
@@ -469,13 +500,18 @@ function AuthScreen({
               className={`field ${submitted && fields.password !== fields.confirm ? "invalid" : ""}`}
             >
               <span>Confirm password</span>
-              <input
-                value={fields.confirm}
-                onChange={(e) => update("confirm", e.target.value)}
-                placeholder="Enter password again"
-                type="password"
-                autoComplete="new-password"
-              />
+              <div className="password-input-wrap">
+                <input
+                  value={fields.confirm}
+                  onChange={(e) => update("confirm", e.target.value)}
+                  placeholder="Enter password again"
+                  type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                />
+                <button type="button" className="password-visibility-toggle" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"} aria-pressed={showConfirmPassword}>
+                  <Icon name={showConfirmPassword ? "eye-off" : "eye"} size={18} />
+                </button>
+              </div>
               {submitted && fields.password !== fields.confirm && (
                 <small>Passwords do not match.</small>
               )}
@@ -508,6 +544,8 @@ function AuthScreen({
 function PasswordResetScreen({ onComplete }: { onComplete: () => void }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -553,8 +591,24 @@ function PasswordResetScreen({ onComplete }: { onComplete: () => void }) {
           <div className="eyebrow">PASSWORD RECOVERY</div>
           <h2>Choose a new password</h2>
           <p className="form-lead">Use at least 6 characters.</p>
-          <label className="field"><span>New password</span><input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-          <label className="field"><span>Confirm new password</span><input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+          <label className="field">
+            <span>New password</span>
+            <div className="password-input-wrap">
+              <input type={showPassword ? "text" : "password"} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" className="password-visibility-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>
+                <Icon name={showPassword ? "eye-off" : "eye"} size={18} />
+              </button>
+            </div>
+          </label>
+          <label className="field">
+            <span>Confirm new password</span>
+            <div className="password-input-wrap">
+              <input type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+              <button type="button" className="password-visibility-toggle" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"} aria-pressed={showConfirmPassword}>
+                <Icon name={showConfirmPassword ? "eye-off" : "eye"} size={18} />
+              </button>
+            </div>
+          </label>
           {error && <p className="auth-feedback error" role="alert">{error}</p>}
           {message && <p className="auth-feedback success" role="status">{message}</p>}
           <button className="primary wide" type="submit" disabled={busy}>{busy ? "Updating…" : "Update password"} <Icon name="arrow" size={18} /></button>
@@ -611,6 +665,7 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
   const allAcademicProgrammes = Object.values(FACULTY_DICTIONARY).flat();
   const allDepartments = allAcademicProgrammes;
   const programmeMatches = allAcademicProgrammes
+    .filter((name) => !department || normalizeAcademicName(name) === normalizeAcademicName(department))
     .map((name) => ({
       name,
       portalOption: programmes.find((item) => {
@@ -625,13 +680,16 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
   const selectedProgramme = programmeMatches.find((item) => item.name === programmeName);
   const matchingProgramme = selectedProgramme?.portalOption;
   const handleDepartmentChange = (value: string) => {
-    setDepartment(value);
-    const nextFaculty = findFaculty(value);
+    const cleanedValue = cleanText(value);
+    setDepartment(cleanedValue);
+    const nextFaculty = findFaculty(cleanedValue);
     setFaculty(nextFaculty);
+    setProgramme("");
+    setProgrammeName("");
     const match = programmes.find((item) =>
-      normalizeAcademicName(item.label) === normalizeAcademicName(value)
-      || normalizeAcademicName(item.label).includes(normalizeAcademicName(value))
-      || normalizeAcademicName(value).includes(normalizeAcademicName(item.label))
+      normalizeAcademicName(item.label) === normalizeAcademicName(cleanedValue)
+      || normalizeAcademicName(item.label).includes(normalizeAcademicName(cleanedValue))
+      || normalizeAcademicName(cleanedValue).includes(normalizeAcademicName(item.label))
     );
     if (match) {
       const dictionaryMatch = allAcademicProgrammes.find((item) =>
@@ -643,16 +701,17 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
     }
   };
   const handleProgrammeChange = (value: string) => {
-    setProgrammeName(value);
+    const cleanedValue = cleanText(value);
+    setProgrammeName(cleanedValue);
     const match = programmeMatches.find((item) =>
-      normalizeAcademicName(item.name) === normalizeAcademicName(value)
+      normalizeAcademicName(item.name) === normalizeAcademicName(cleanedValue)
     );
     setProgramme(match?.portalOption.value || "");
   };
 
   const saveProfile = async () => {
     setError("");
-    if (!department.trim() || !faculty) {
+    if (!cleanText(department) || !faculty) {
       setError("Choose a department from the faculty dictionary.");
       return;
     }
@@ -670,14 +729,14 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
       const { error: saveError } = await supabase.from("student_profiles").upsert({
         user_id: userId,
         faculty,
-        department: department.trim(),
-        programme,
-        programme_label: selectedProgramme.label,
-        level,
-        semester,
+        department: cleanText(department),
+        programme: cleanText(programme),
+        programme_label: cleanText(selectedProgramme.label),
+        level: cleanText(level),
+        semester: cleanText(semester).toUpperCase(),
       }, { onConflict: "user_id" });
       if (saveError) throw saveError;
-      onProfileSaved({ faculty, department: department.trim(), programme, programme_label: selectedProgramme.label, level, semester });
+      onProfileSaved({ faculty, department: cleanText(department), programme: cleanText(programme), programme_label: cleanText(selectedProgramme.label), level: cleanText(level), semester: cleanText(semester).toUpperCase() });
       setView("courses");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save your academic profile.");
@@ -696,8 +755,10 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
         {loading ? <p>Loading your profile and university programmes…</p> : <div className="setup-fields">
           <label className="field">
             <span>Department (type or select)</span>
-            <input list="run-departments" value={department} onChange={(event) => handleDepartmentChange(event.target.value)} placeholder="Start typing your department" />
-            <datalist id="run-departments">{allDepartments.map((item) => <option key={item} value={item} />)}</datalist>
+            <select value={department} onChange={(event) => handleDepartmentChange(event.target.value)}>
+              <option value="">Select your department</option>
+              {allDepartments.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
           </label>
           <label className="field">
             <span>Faculty</span>
@@ -705,15 +766,10 @@ function SetupScreen({ setView, userId, onSignOut, onProfileSaved }: { setView: 
           </label>
           <label className="field">
             <span>Programme (type or select)</span>
-            <input
-              list="run-programmes"
-              value={programmeName}
-              onChange={(event) => handleProgrammeChange(event.target.value)}
-              placeholder="Start typing your programme"
-            />
-            <datalist id="run-programmes">
-              {allAcademicProgrammes.map((item) => <option key={item} value={item} />)}
-            </datalist>
+            <select value={programmeName} onChange={(event) => handleProgrammeChange(event.target.value)} disabled={!department || !programmeMatches.length}>
+              <option value="">Select your programme</option>
+              {programmeMatches.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+            </select>
             {matchingProgramme
               ? <small>Matched to the university portal programme: {matchingProgramme.label}.</small>
               : <small>Select a programme listed in the academic dictionary.</small>}
@@ -983,10 +1039,10 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
           <div className="card-heading"><div><p className="eyebrow">YOUR COURSES</p><h3>Saved course selection</h3></div><button onClick={() => setView("courses")}>View courses <Icon name="arrow" size={15} /></button></div>
           <p>{dashboardLoading ? "Loading your saved courses…" : courseCount === null ? "Your saved course information is currently unavailable." : `You have ${courseCount} courses saved for this semester.`}</p>
           {!dashboardLoading && savedCoursesPreview.length > 0 && <div className="dashboard-course-preview">
-            {savedCoursesPreview.slice(0, 8).map((course) => <div className="dashboard-course-chip" key={course.code}>
-              <strong>{course.code}</strong><small>{course.units} units</small><span>{course.title}</span>
+            {savedCoursesPreview.slice(0, 5).map((course) => <div className="dashboard-course-chip" key={course.code}>
+              <strong>{course.code}</strong><span>{course.title}</span><small>{course.units} units</small>
             </div>)}
-            {savedCoursesPreview.length > 8 && <p className="dashboard-course-more">+{savedCoursesPreview.length - 8} more saved courses · View all to see the complete list</p>}
+            {savedCoursesPreview.length > 5 && <p className="dashboard-course-more">+{savedCoursesPreview.length - 5} more saved courses</p>}
           </div>}
           <button className="secondary" onClick={() => setView("courses")}>Open my courses</button>
         </section>
@@ -1252,7 +1308,11 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
     try {
       const result = await timetableRequest<{ import: TimetableImport }>("/edit", {
         method: "POST",
-        body: JSON.stringify({ type, extractedText: editedText, entries: validEntries }),
+        body: JSON.stringify({ type, extractedText: cleanText(editedText), entries: validEntries.map((entry) => ({
+          ...entry, code: cleanText(entry.code).toUpperCase(), title: cleanText(entry.title),
+          day: cleanText(entry.day), date: cleanText(entry.date), startTime: cleanText(entry.startTime),
+          endTime: cleanText(entry.endTime), venue: cleanText(entry.venue), rawLine: cleanText(entry.rawLine),
+        })) }),
       });
       setSaved(result.import);
       setEditing(false);
@@ -1438,13 +1498,15 @@ function Notifications() {
   );
 }
 
-function Profile({ setView, onSignOut, displayName, email, initials, profile }: {
+function Profile({ setView, onSignOut, displayName, email, initials, profile, darkMode, onToggleDarkMode }: {
   setView: (v: View) => void;
   onSignOut: () => void;
   displayName: string;
   email: string;
   initials: string;
   profile: StudentAcademicProfile | null;
+  darkMode: boolean;
+  onToggleDarkMode: () => void;
 }) {
   return (
     <div className="page-content profile-page">
@@ -1466,6 +1528,11 @@ function Profile({ setView, onSignOut, displayName, email, initials, profile }: 
           <button className="change-academic" onClick={() => setView("setup")}><Icon name="book" /><span><strong>Academic profile</strong><small>Update your programme, level or semester</small></span><Icon name="chevron" /></button>
         </section>
         <aside className="account-links">
+          <section className="theme-setting-card">
+            <div className="theme-setting-icon"><Icon name={darkMode ? "moon" : "sun"} /></div>
+            <div className="theme-setting-copy"><strong>Dark theme</strong><small>{darkMode ? "Dark appearance is enabled" : "Use a darker appearance across the app"}</small></div>
+            <button type="button" className={`theme-switch ${darkMode ? "enabled" : ""}`} role="switch" aria-checked={darkMode} aria-label="Toggle dark theme" onClick={onToggleDarkMode}><span /></button>
+          </section>
           <button onClick={() => setView("notifications")}><Icon name="bell" /><span><strong>Notification settings</strong><small>Manage your reminders</small></span><Icon name="chevron" /></button>
           <button className="danger" onClick={onSignOut}><Icon name="logout" /><span><strong>Sign out</strong><small>Sign out of this account</small></span></button>
         </aside>
@@ -1480,6 +1547,14 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [academicProfile, setAcademicProfile] = useState<StudentAcademicProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [darkMode, setDarkMode] = useState(() => window.localStorage.getItem("academic-planner-theme") === "dark");
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+    window.localStorage.setItem("academic-planner-theme", darkMode ? "dark" : "light");
+  }, [darkMode]);
+
+  const toggleDarkMode = () => setDarkMode((current) => !current);
 
   useEffect(() => {
     let alive = true;
@@ -1547,7 +1622,7 @@ export default function App() {
         {view === "class" && <ClassTimetable />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
-        {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} />}
+        {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} darkMode={darkMode} onToggleDarkMode={toggleDarkMode} />}
       </main>
       <nav className="bottom-nav">
         {navItems.slice(0, 5).map((item) => (
