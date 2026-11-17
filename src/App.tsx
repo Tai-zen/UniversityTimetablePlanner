@@ -983,10 +983,10 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
           <div className="card-heading"><div><p className="eyebrow">YOUR COURSES</p><h3>Saved course selection</h3></div><button onClick={() => setView("courses")}>View courses <Icon name="arrow" size={15} /></button></div>
           <p>{dashboardLoading ? "Loading your saved courses…" : courseCount === null ? "Your saved course information is currently unavailable." : `You have ${courseCount} courses saved for this semester.`}</p>
           {!dashboardLoading && savedCoursesPreview.length > 0 && <div className="dashboard-course-preview">
-            {savedCoursesPreview.slice(0, 5).map((course) => <div className="dashboard-course-chip" key={course.code}>
-              <strong>{course.code}</strong><span>{course.title}</span><small>{course.units} units</small>
+            {savedCoursesPreview.slice(0, 8).map((course) => <div className="dashboard-course-chip" key={course.code}>
+              <strong>{course.code}</strong><small>{course.units} units</small><span>{course.title}</span>
             </div>)}
-            {savedCoursesPreview.length > 5 && <p className="dashboard-course-more">+{savedCoursesPreview.length - 5} more saved courses</p>}
+            {savedCoursesPreview.length > 8 && <p className="dashboard-course-more">+{savedCoursesPreview.length - 8} more saved courses · View all to see the complete list</p>}
           </div>}
           <button className="secondary" onClick={() => setView("courses")}>Open my courses</button>
         </section>
