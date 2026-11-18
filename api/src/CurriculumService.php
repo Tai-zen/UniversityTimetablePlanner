@@ -14,7 +14,7 @@ final class CurriculumService
     public function getOptions(bool $force = false): array
     {
         $cached = $this->repository->getOptions();
-        if (!$force && $cached) {
+        if (!$force && $cached && $this->isFresh((string) ($cached['updatedAt'] ?? ''), 86400)) {
             return $cached + ['source' => 'database', 'stale' => false];
         }
 
@@ -57,7 +57,9 @@ final class CurriculumService
         // Curriculum data is shared by programme and level. Once a successful
         // portal response has been stored, always serve that database record.
         // The university portal is contacted only on a cache miss or explicit refresh.
-        if (!$force && $cached) {
+        // Re-check the university portal every six hours so curriculum changes
+        // are detected without requiring an administrator to trigger a refresh.
+        if (!$force && $cached && $this->isFresh((string) ($cached['updatedAt'] ?? ''), 21600)) {
             return $cached + ['source' => 'database', 'stale' => false];
         }
 
@@ -87,7 +89,12 @@ final class CurriculumService
 
     private function isFresh(string $timestamp, int $maxAgeSeconds): bool
     {
-        return (new DateTimeImmutable($timestamp))->getTimestamp() >= time() - $maxAgeSeconds;
+        if ($timestamp === '') return false;
+        try {
+            return (new DateTimeImmutable($timestamp))->getTimestamp() >= time() - $maxAgeSeconds;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function safeLog(?string $programme, ?string $level, string $type, string $message): void
