@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import TimetableBuilder from "./components/TimetableBuilder";
 import AcademicCalendar from "./components/AcademicCalendar";
+import AdminDashboard from "./components/AdminDashboard";
 import { findScheduleConflicts, toMinutes, type ScheduleSlot } from "./lib/schedule-engine";
 
 type View =
@@ -17,7 +18,8 @@ type View =
   | "calendar"
   | "exam"
   | "notifications"
-  | "profile";
+  | "profile"
+  | "admin";
 
 type PortalOption = { value: string; label: string };
 type CurriculumCourse = { code: string; title: string; units: number; level: string; semester: string; category: "COMPULSORY" | "ELECTIVE" };
@@ -298,6 +300,7 @@ const navItems: { id: View; label: string; icon: IconName }[] = [
   { id: "exam", label: "Exam Timetable", icon: "exam" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "profile", label: "Profile & Settings", icon: "user" },
+  { id: "admin", label: "Admin Dashboard", icon: "lock" },
 ];
 
 function Logo({ light = false }: { light?: boolean }) {
@@ -837,7 +840,7 @@ function Sidebar({
       </div>
       <div className="semester-chip"><span>ACADEMIC PROFILE</span><strong>{profile?.semester || "Semester not set"}</strong></div>
       <nav>
-        {navItems.map((item) => (
+        {navItems.filter((item) => item.id !== "admin" || isAdmin).map((item) => (
           <button key={item.id} className={view === item.id ? "active" : ""} onClick={() => { setView(item.id); setOpen(false); }}>
             <Icon name={item.icon} size={19} /><span>{item.label}</span>
           </button>
@@ -1580,7 +1583,7 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [academicProfile, setAcademicProfile] = useState<StudentAcademicProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [darkMode, setDarkMode] = useState(() => window.localStorage.getItem("academic-planner-theme") === "dark");
+  const isAdmin = session?.user.app_metadata?.role === "admin";\n  const [darkMode, setDarkMode] = useState(() => window.localStorage.getItem("academic-planner-theme") === "dark");
 
   useEffect(() => {
     document.documentElement.dataset.theme = darkMode ? "dark" : "light";
@@ -1644,7 +1647,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar view={view} setView={setView} onSignOut={signOut} open={menuOpen} setOpen={setMenuOpen} displayName={displayName} initials={initials} profile={academicProfile} />
+      <Sidebar view={view} setView={setView} onSignOut={signOut} open={menuOpen} setOpen={setMenuOpen} displayName={displayName} initials={initials} profile={academicProfile} isAdmin={isAdmin} />
       {menuOpen && (
         <button className="menu-overlay" onClick={() => setMenuOpen(false)} aria-label="Close menu" />
       )}
@@ -1657,10 +1660,10 @@ export default function App() {
         {view === "calendar" && <AcademicCalendar />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
-        {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} darkMode={darkMode} onToggleDarkMode={toggleDarkMode} />}
+        {view === "admin" && isAdmin && <AdminDashboard />}\n        {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} darkMode={darkMode} onToggleDarkMode={toggleDarkMode} />}
       </main>
       <nav className="bottom-nav">
-        {navItems.slice(0, 5).map((item) => (
+        {navItems.filter((item) => item.id !== "admin" || isAdmin).slice(0, 5).map((item) => (
           <button key={item.id} className={view === item.id ? "active" : ""} onClick={() => setView(item.id)}>
             <Icon name={item.icon} size={20} />
             <span>{item.label.replace(" Timetable", "")}</span>
