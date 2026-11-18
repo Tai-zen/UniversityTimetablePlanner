@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import TimetableBuilder from "./components/TimetableBuilder";
-import { findScheduleConflicts, type ScheduleSlot } from "./lib/schedule-engine";
+import { findScheduleConflicts, toMinutes, type ScheduleSlot } from "./lib/schedule-engine";
 
 type View =
   | "register"
@@ -950,6 +950,7 @@ function formatUpcomingDate(date: Date): string {
 
 function Home({ setView, displayName, profile }: { setView: (v: View) => void; displayName: string; profile: StudentAcademicProfile | null }) {
   const [courseCount, setCourseCount] = useState<number | null>(null);
+  const [weeklyLectureHours, setWeeklyLectureHours] = useState<number | null>(null);
   const [savedCoursesPreview, setSavedCoursesPreview] = useState<CurriculumCourse[]>([]);
   const [classImport, setClassImport] = useState<TimetableImport | null>(null);
   const [examImport, setExamImport] = useState<TimetableImport | null>(null);
@@ -996,6 +997,12 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
         setSavedCoursesPreview(preview);
         setClassImport(classResult.import);
         setExamImport(examResult.import);
+        const lectureMinutes = (classResult.import?.entries || []).reduce((total, entry) => {
+          const start = toMinutes(entry.startTime);
+          const end = toMinutes(entry.endTime);
+          return start !== null && end !== null && end > start ? total + end - start : total;
+        }, 0);
+        setWeeklyLectureHours(lectureMinutes / 60);
       } catch (err) {
         if (active) setDashboardError(err instanceof Error ? err.message : "Some dashboard information could not be loaded.");
       } finally {
@@ -1017,6 +1024,11 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
           <p>{profile ? `${profile.programme_label} · ${profile.level} Level · ${profile.semester}` : "Your academic details will appear here once your profile is complete."}</p>
         </div>
         <button className="secondary edit-semester" onClick={() => setView("setup")}><Icon name="edit" size={17} /> Edit academic profile</button>
+      </section>
+      <section className="analytics-strip" aria-label="Academic analytics">
+        <article><span>SELECTED COURSES</span><strong>{dashboardLoading ? "—" : courseCount ?? 0}</strong><small>Courses this semester</small></article>
+        <article><span>TOTAL COURSE UNITS</span><strong>{dashboardLoading ? "—" : savedCoursesPreview.reduce((sum, course) => sum + course.units, 0)}</strong><small>Selected academic units</small></article>
+        <article><span>WEEKLY LECTURE HOURS</span><strong>{dashboardLoading || weeklyLectureHours === null ? "—" : weeklyLectureHours.toFixed(1)}</strong><small>Based on uploaded class timetable</small></article>
       </section>
       <section className="hero-card">
         <div className="next-label"><span>YOUR TIMETABLE</span><b>{classImport || examImport ? "Your schedules are saved" : "Ready when you are"}</b></div>
