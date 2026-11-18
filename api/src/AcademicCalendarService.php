@@ -4,6 +4,7 @@ declare(strict_types=1);
 final class AcademicCalendarService
 {
     private const URL = 'https://run.edu.ng/academic-calendar/';
+    private const CA_BUNDLE = '/etc/ssl/certs/ca-certificates.crt';
 
     public function fetch(): array
     {
@@ -18,6 +19,7 @@ final class AcademicCalendarService
             CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml'],
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_CAINFO => self::CA_BUNDLE,
         ]);
         $html = curl_exec($handle);
         $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
