@@ -3472,3 +3472,14 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
   .builder-mode-tabs button { flex:1; padding-inline:8px; font-size:.82rem; }
 }
 @media (max-width:480px) { .builder-form-grid { grid-template-columns:minmax(0,1fr); } }
+
+
+/* Semester workload analytics */
+.analytics-strip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 20px; }
+.analytics-strip article { display:grid; gap:5px; padding:16px 18px; border:1px solid var(--line); border-radius:14px; background:var(--cream); }
+.analytics-strip article > span { color:var(--muted); font-size:.68rem; font-weight:700; letter-spacing:.07em; }
+.analytics-strip article strong { color:var(--ink); font-size:1.55rem; line-height:1.2; }
+.analytics-strip article small { color:var(--muted); font-size:.75rem; }
+:root[data-theme="dark"] .analytics-strip article { background:#18231d; border-color:#2b3931; }
+@media (max-width:760px) { .analytics-strip { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; } .analytics-strip article { padding:12px 9px; } .analytics-strip article strong { font-size:1.2rem; } .analytics-strip article > span { font-size:.58rem; } .analytics-strip article small { font-size:.66rem; } }
+@media (max-width:480px) { .analytics-strip { grid-template-columns:1fr; } .analytics-strip article { grid-template-columns:1fr auto; align-items:center; } .analytics-strip article small { grid-column:1; } .analytics-strip article strong { grid-column:2; grid-row:1 / span 2; } }
