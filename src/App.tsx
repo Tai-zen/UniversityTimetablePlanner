@@ -1583,7 +1583,8 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [academicProfile, setAcademicProfile] = useState<StudentAcademicProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const isAdmin = session?.user.app_metadata?.role === "admin";\n  const [darkMode, setDarkMode] = useState(() => window.localStorage.getItem("academic-planner-theme") === "dark");
+  const isAdmin = session?.user.app_metadata?.role === "admin";
+  const [darkMode, setDarkMode] = useState(() => window.localStorage.getItem("academic-planner-theme") === "dark");
 
   useEffect(() => {
     document.documentElement.dataset.theme = darkMode ? "dark" : "light";
