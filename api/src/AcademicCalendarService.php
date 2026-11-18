@@ -114,8 +114,13 @@ final class AcademicCalendarService
     private function markdownTableToHtml(string $markdown): string
     {
         $rows = [];
+        $headings = [];
         foreach (preg_split('/\\r?\\n/', $markdown) ?: [] as $line) {
             $line = trim($line);
+            if (preg_match('/^#{1,6}\\s+(FIRST SEMESTER|SECOND SEMESTER)\\b/i', $line, $heading)) {
+                $headings[] = '<h3>' . htmlspecialchars(strtoupper($heading[1]), ENT_QUOTES, 'UTF-8') . '</h3>';
+                continue;
+            }
             if (!str_starts_with($line, '|') || !str_ends_with($line, '|')) continue;
             $cells = array_map('trim', explode('|', trim($line, '|')));
             if (count($cells) < 2 || preg_match('/^:?-{3,}:?$/', $cells[0] ?? '')) continue;
@@ -127,7 +132,7 @@ final class AcademicCalendarService
         if (count($rows) < 10) {
             throw new RuntimeException('The university calendar reader did not return enough recognizable event rows.');
         }
-        return '<!doctype html><html><body><table>' . implode('', $rows) . '</table></body></html>';
+        return '<!doctype html><html><body>' . implode('', $headings) . '<table>' . implode('', $rows) . '</table></body></html>';
     }
 
     private function parseDateRange(string $text): ?array
