@@ -7,6 +7,7 @@ require_once __DIR__ . '/../src/CurriculumRepository.php';
 require_once __DIR__ . '/../src/PortalClient.php';
 require_once __DIR__ . '/../src/CurriculumParser.php';
 require_once __DIR__ . '/../src/CurriculumService.php';
+require_once __DIR__ . '/../src/AcademicCalendarService.php';
 require_once __DIR__ . '/../src/TimetableImportRepository.php';
 require_once __DIR__ . '/../src/TimetableDocumentExtractor.php';
 
@@ -61,6 +62,11 @@ try {
     $timetableRepository = new TimetableImportRepository($db);
     $body = json_decode(file_get_contents('php://input') ?: '{}', true);
     if (!is_array($body)) $body = [];
+
+    if ($method === 'GET' && $path === '/api/academic-calendar') {
+        $calendar = (new AcademicCalendarService())->fetch();
+        respond(200, $calendar);
+    }
 
     if ($method === 'GET' && $path === '/api/curriculum/options') {
         respond(200, $service->getOptions());
