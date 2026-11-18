@@ -3582,3 +3582,5 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
 :root[data-theme="dark"] .admin-tabs button.selected{background:var(--green);color:white}
 :root[data-theme="dark"] .dashboard-course-chip,:root[data-theme="dark"] .notification-examples,:root[data-theme="dark"] .permission-card{background:#18231c;border-color:var(--line);color:var(--ink)}
 :root[data-theme="dark"] input,:root[data-theme="dark"] textarea,:root[data-theme="dark"] select{color-scheme:dark}
+
+.admin-csv-import{padding:14px;border:1px dashed var(--line);border-radius:12px;margin-bottom:14px}.admin-csv-import label{display:grid;gap:8px;font-size:12px;font-weight:700}.admin-csv-import input{max-width:100%;color:var(--ink)}.admin-csv-import small{display:block;color:var(--muted);margin-top:7px}
