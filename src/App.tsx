@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import TimetableBuilder from "./components/TimetableBuilder";
+import AcademicCalendar from "./components/AcademicCalendar";
 import { findScheduleConflicts, toMinutes, type ScheduleSlot } from "./lib/schedule-engine";
 
 type View =
@@ -13,6 +14,7 @@ type View =
   | "home"
   | "class"
   | "planner"
+  | "calendar"
   | "exam"
   | "notifications"
   | "profile";
@@ -292,6 +294,7 @@ const navItems: { id: View; label: string; icon: IconName }[] = [
   { id: "courses", label: "My Courses", icon: "book" },
   { id: "class", label: "Class Timetable", icon: "calendar" },
   { id: "planner", label: "Timetable Generator", icon: "sparkle" },
+  { id: "calendar", label: "Academic Calendar", icon: "calendar" },
   { id: "exam", label: "Exam Timetable", icon: "exam" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "profile", label: "Profile & Settings", icon: "user" },
@@ -1651,6 +1654,7 @@ export default function App() {
         {view === "courses" && <Courses setView={setView} />}
         {view === "class" && <ClassTimetable />}
         {view === "planner" && <TimetableBuilder />}
+        {view === "calendar" && <AcademicCalendar />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
         {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} darkMode={darkMode} onToggleDarkMode={toggleDarkMode} />}
