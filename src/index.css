@@ -3521,3 +3521,11 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
 :root[data-theme="dark"] .academic-event-date { background:#254b37; color:#e7eee9; }
 :root[data-theme="dark"] .event-type-tag { background:#34443a; color:#dce8df; }
 @media (max-width:760px) { .calendar-form-grid { grid-template-columns:minmax(0,1fr); } .calendar-notification-bar { align-items:flex-start; flex-direction:column; } .academic-event { grid-template-columns:52px minmax(0,1fr); gap:10px; } .academic-event > button { grid-column:2; justify-self:start; } }
+
+
+.builder-export-actions, .builder-profile-tools { display:flex; flex-wrap:wrap; align-items:end; gap:9px; margin:14px 0; }
+.builder-profile-tools { padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--cream); }
+.builder-profile-tools label { display:grid; gap:5px; min-width:170px; flex:1; color:var(--muted); font-size:.78rem; font-weight:600; }
+.builder-profile-tools input, .builder-profile-tools select { min-width:0; width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--cream); color:var(--ink); font:inherit; }
+:root[data-theme="dark"] .builder-profile-tools { background:#202d25; border-color:#34443a; }
+@media (max-width:760px) { .builder-profile-tools { align-items:stretch; } .builder-profile-tools label { flex-basis:100%; } .builder-profile-tools button { flex:1 1 45%; } }
