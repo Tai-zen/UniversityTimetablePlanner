@@ -4,12 +4,10 @@ declare(strict_types=1);
 final class AcademicCalendarService
 {
     private const URL = 'https://run.edu.ng/academic-calendar/';
-    private const CA_BUNDLE = '/etc/ssl/certs/ca-certificates.crt';
-
     public function fetch(): array
     {
         $handle = curl_init(self::URL);
-        curl_setopt_array($handle, [
+        $curlOptions = [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 5,
@@ -19,8 +17,21 @@ final class AcademicCalendarService
             CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml'],
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_CAINFO => self::CA_BUNDLE,
-        ]);
+        ];
+
+        // Prefer the CA bundle supplied by the container/runtime, but do not
+        // assume one fixed distro path. TLS peer and hostname verification
+        // remain enabled; cURL falls back to its compiled-in trust store.
+        $caBundle = getenv('CURL_CA_BUNDLE') ?: (getenv('SSL_CERT_FILE') ?: '');
+        if ($caBundle !== '' && is_file($caBundle) && is_readable($caBundle)) {
+            $curlOptions[CURLOPT_CAINFO] = $caBundle;
+        }
+        $caDirectory = getenv('SSL_CERT_DIR') ?: '/etc/ssl/certs';
+        if (is_dir($caDirectory) && is_readable($caDirectory)) {
+            $curlOptions[CURLOPT_CAPATH] = $caDirectory;
+        }
+
+        curl_setopt_array($handle, $curlOptions);
         $html = curl_exec($handle);
         $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
         $curlError = curl_error($handle);
