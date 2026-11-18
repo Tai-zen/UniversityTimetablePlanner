@@ -10,7 +10,51 @@ type AcademicEvent = {
   starts_at: string;
   ends_at: string | null;
   reminder_minutes: number;
+
+  is_official?: boolean;
+  source_url?: string;
 };
+// Official dates transcribed from Redeemer's University 2026/2027 calendar.
+// Date-only events are represented as full-day entries in West Africa Time.
+const RUN_CALENDAR_URL = "https://run.edu.ng/academic-calendar/";
+const officialEvent = (id: string, title: string, event_type: EventType, start: string, end: string, description = ""): AcademicEvent => ({
+  id, title, description, event_type,
+  starts_at: start + "T00:00:00+01:00",
+  ends_at: end + "T23:59:00+01:00",
+  reminder_minutes: 0, is_official: true, source_url: RUN_CALENDAR_URL,
+});
+const OFFICIAL_RUN_EVENTS: AcademicEvent[] = [
+  officialEvent("run-2026-fresh-arrival", "Fresh students' arrival", "resumption", "2026-09-07", "2026-09-08"),
+  officialEvent("run-2026-fresh-registration", "Fresh students' registration", "registration", "2026-09-07", "2026-09-11"),
+  officialEvent("run-2026-orientation", "Fresh students' orientation", "other", "2026-09-14", "2026-09-18"),
+  officialEvent("run-2026-returning-arrival", "Returning students' arrival", "resumption", "2026-09-11", "2026-09-11"),
+  officialEvent("run-2026-first-registration", "Course registration (all students)", "registration", "2026-09-14", "2026-09-25"),
+  officialEvent("run-2026-first-lectures", "First semester lectures (9 weeks)", "lecture", "2026-09-14", "2026-11-13"),
+  officialEvent("run-2026-first-late-registration", "Late registration with penalty", "registration", "2026-09-28", "2026-10-02"),
+  officialEvent("run-2026-first-midsemester", "First semester mid-semester test", "test", "2026-10-12", "2026-10-16"),
+  officialEvent("run-2026-first-add-course", "Application for addition of course closes", "registration", "2026-10-16", "2026-10-16"),
+  officialEvent("run-2026-matriculation", "Matriculation (date to be announced)", "other", "2026-11-01", "2026-11-30", "The university specifies November 2026 but does not provide an exact day."),
+  officialEvent("run-2026-first-revision", "First semester revision week", "other", "2026-11-16", "2026-11-20"),
+  officialEvent("run-2026-first-delete-course", "Application for deletion of course closes", "registration", "2026-11-20", "2026-11-20"),
+  officialEvent("run-2026-first-exams", "First semester examinations", "exam", "2026-11-23", "2026-12-04"),
+  officialEvent("run-2026-christmas-break", "Christmas / end-of-year break", "other", "2026-12-07", "2027-01-01"),
+  officialEvent("run-2026-results-period-1", "First semester examination results processing", "other", "2026-12-07", "2026-12-18"),
+  officialEvent("run-2027-results-period-2", "First semester examination results processing (continued)", "other", "2027-01-04", "2027-01-29"),
+  officialEvent("run-2027-second-arrival", "Students' arrival after break", "resumption", "2027-01-08", "2027-01-08"),
+  officialEvent("run-2027-second-registration", "Second semester course registration", "registration", "2027-01-11", "2027-01-22"),
+  officialEvent("run-2027-second-lectures", "Second semester lectures (12 weeks)", "lecture", "2027-01-11", "2027-04-02"),
+  officialEvent("run-2027-second-late-registration", "Second semester late registration with penalty", "registration", "2027-02-01", "2027-02-05"),
+  officialEvent("run-2027-second-midsemester", "Second semester mid-semester test", "test", "2027-02-22", "2027-02-26"),
+  officialEvent("run-2027-second-add-course", "Application for addition of course closes", "registration", "2027-02-26", "2027-02-26"),
+  officialEvent("run-2027-second-delete-course", "Application for deletion of course closes", "registration", "2027-03-19", "2027-03-19"),
+  officialEvent("run-2027-second-revision", "Second semester revision week", "other", "2027-04-05", "2027-04-09"),
+  officialEvent("run-2027-second-exams", "Second semester examinations", "exam", "2027-04-12", "2027-04-24"),
+  officialEvent("run-2027-results", "Second semester examination results processing", "other", "2027-04-26", "2027-06-04"),
+  officialEvent("run-2027-summer", "Summer programme (200–500 Level students)", "other", "2027-06-21", "2027-07-16"),
+  officialEvent("run-2027-session-end", "End of 2026/2027 academic session", "other", "2027-07-30", "2027-07-30"),
+  officialEvent("run-2027-next-session", "Commencement of 2027/2028 academic session", "resumption", "2027-09-06", "2027-09-06"),
+];
+
 const EVENT_TYPES: { value: EventType; label: string }[] = [
   { value: "resumption", label: "Resumption" },
   { value: "registration", label: "Registration deadline" },
@@ -45,7 +89,7 @@ export default function AcademicCalendar() {
       .select("id, title, description, event_type, starts_at, ends_at, reminder_minutes")
       .order("starts_at", { ascending: true });
     if (loadError) setError(loadError.message);
-    else setEvents((data || []) as AcademicEvent[]);
+    else setEvents([...OFFICIAL_RUN_EVENTS, ...((data || []) as AcademicEvent[])].sort((a, b) => a.starts_at.localeCompare(b.starts_at)));
     setLoading(false);
   };
 
@@ -120,7 +164,7 @@ export default function AcademicCalendar() {
 
   return (
     <div className="page-content academic-calendar-page">
-      <div className="page-title-row"><div><p className="eyebrow">IMPORTANT DATES</p><h2>Academic calendar</h2><p>Keep resumption, registration deadlines, lectures, assignments, tests and exams in one place.</p></div></div>
+      <div className="page-title-row"><div><p className="eyebrow">IMPORTANT DATES</p><h2>Academic calendar</h2><p>Official Redeemer’s University dates for 2026/2027, alongside your personal academic events.</p><a href={RUN_CALENDAR_URL} target="_blank" rel="noreferrer">View official RUN academic calendar ↗</a></div></div>
       <section className="course-section calendar-form-card">
         <div className="section-title"><div><div><h3>Add an academic event</h3><p>Create a date and choose when you should be reminded.</p></div></div></div>
         <form onSubmit={saveEvent}>
@@ -146,8 +190,8 @@ export default function AcademicCalendar() {
         {loading ? <p>Loading your academic calendar…</p> : events.length ? <div className="academic-event-list">
           {events.map((event) => <article className="academic-event" key={event.id}>
             <div className="academic-event-date"><strong>{new Date(event.starts_at).toLocaleDateString(undefined, { day: "2-digit" })}</strong><span>{new Date(event.starts_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span></div>
-            <div className="academic-event-main"><span className={"event-type-tag " + event.event_type}>{EVENT_TYPES.find((type) => type.value === event.event_type)?.label || event.event_type}</span><h4>{event.title}</h4>{event.description && <p>{event.description}</p>}<small>{new Date(event.starts_at).toLocaleString()}{event.ends_at ? " – " + new Date(event.ends_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""} · {REMINDERS.find((item) => item.value === event.reminder_minutes)?.label || "Reminder set"}</small></div>
-            <button className="text-button danger" onClick={() => void deleteEvent(event.id)}>Delete</button>
+            <div className="academic-event-main"><span className={"event-type-tag " + event.event_type}>{event.is_official ? "RUN official calendar" : (EVENT_TYPES.find((type) => type.value === event.event_type)?.label || event.event_type)}</span><h4>{event.title}</h4>{event.description && <p>{event.description}</p>}<small>{new Date(event.starts_at).toLocaleString()}{event.ends_at ? " – " + new Date(event.ends_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""} · {REMINDERS.find((item) => item.value === event.reminder_minutes)?.label || "Reminder set"}</small></div>
+            {!event.is_official && <button className="text-button danger" onClick={() => void deleteEvent(event.id)}>Delete</button>}
           </article>)}
         </div> : <p>No academic events yet. Add your next important date above.</p>}
       </section>
