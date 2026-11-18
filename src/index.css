@@ -3529,3 +3529,19 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
 .builder-profile-tools input, .builder-profile-tools select { min-width:0; width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--cream); color:var(--ink); font:inherit; }
 :root[data-theme="dark"] .builder-profile-tools { background:#202d25; border-color:#34443a; }
 @media (max-width:760px) { .builder-profile-tools { align-items:stretch; } .builder-profile-tools label { flex-basis:100%; } .builder-profile-tools button { flex:1 1 45%; } }
+
+
+.curriculum-calendar-row { grid-template-columns:64px minmax(0,1fr) minmax(145px,auto); }
+.curriculum-calendar-row .academic-event-date { min-height:54px; }
+.curriculum-calendar-row .academic-event-main h4 { font-size:.9rem; }
+.curriculum-calendar-date { color:var(--ink); font-size:.78rem; font-weight:650; white-space:nowrap; }
+.calendar-source-link { margin:10px 0 18px; font-size:.82rem; }
+.calendar-form-actions, .academic-event-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.academic-event-actions { justify-content:flex-end; }
+.academic-event-actions button { white-space:nowrap; }
+:root[data-theme="dark"] .curriculum-calendar-date { color:var(--ink); }
+@media (max-width:760px) {
+  .curriculum-calendar-row { grid-template-columns:52px minmax(0,1fr); }
+  .curriculum-calendar-date { grid-column:2; white-space:normal; }
+  .academic-event-actions { grid-column:2; justify-content:flex-start; }
+}
