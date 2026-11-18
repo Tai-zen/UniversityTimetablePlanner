@@ -107,8 +107,10 @@ try {
     $repository = new CurriculumRepository($db);
     $service = new CurriculumService($repository, new PortalClient(), new CurriculumParser());
     $timetableRepository = new TimetableImportRepository($db);
-    $body = json_decode(file_get_contents('php://input') ?: '{}', true);
-    if (!is_array($body)) $body = [];
+    if ($method === 'POST' && $path === '/api/admin/calendar/events') {
+        $event = $adminService->addEvent($body, (string)$authenticatedUserId, 'admin');
+        respond(201, ['event'=>$event,'message'=>'Shared calendar event created.']);
+    }
 
     if ($method === 'GET' && $path === '/api/curriculum/options') {
         respond(200, $service->getOptions());
