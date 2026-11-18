@@ -3438,3 +3438,110 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
   color: #c4d1c8;
   background: #202d25;
 }
+
+
+/* Smart timetable generator */
+.builder-mode-tabs { display:flex; gap:8px; margin:18px 0; padding:5px; width:max-content; max-width:100%; border:1px solid var(--line); border-radius:12px; background:var(--cream); }
+.builder-mode-tabs button { border:0; border-radius:8px; padding:10px 15px; background:transparent; color:var(--muted); font:inherit; cursor:pointer; }
+.builder-mode-tabs button.active { background:var(--green); color:#fff; }
+.builder-panel { margin-bottom:18px; }
+.builder-course-list { display:grid; gap:8px; margin-top:14px; }
+.builder-course-option { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--cream); }
+.builder-course-option input { width:17px; height:17px; flex:0 0 auto; accent-color:var(--green-2); }
+.builder-course-option > span { display:grid; gap:4px; min-width:0; flex:1; }
+.builder-course-option strong { font-size:.9rem; }
+.builder-course-option small { color:var(--muted); line-height:1.45; }
+.builder-form-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; margin:16px 0; }
+.builder-form-grid label { display:grid; gap:6px; color:var(--muted); font-size:.82rem; font-weight:600; }
+.builder-form-grid input, .builder-form-grid select { width:100%; min-width:0; padding:11px 12px; border:1px solid var(--line); border-radius:9px; background:var(--cream); color:var(--ink); font:inherit; }
+.builder-actions { display:flex; justify-content:flex-end; margin:18px 0; }
+.builder-schedule-grid { display:grid; grid-template-columns:repeat(5,minmax(150px,1fr)); gap:10px; overflow-x:auto; padding-bottom:5px; }
+.builder-day { min-height:130px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--cream); }
+.builder-day h4 { margin:0 0 12px; font-size:.86rem; }
+.builder-event { display:grid; gap:4px; margin-bottom:8px; padding:10px; border-radius:9px; background:#eaf2ec; color:#173f2d; font-size:.78rem; }
+.builder-event span, .builder-event small { overflow-wrap:anywhere; }
+.builder-event small { opacity:.78; }
+:root[data-theme="dark"] .builder-day, :root[data-theme="dark"] .builder-course-option { background:#202d25; border-color:#34443a; color:var(--ink); }
+:root[data-theme="dark"] .builder-event { background:#254b37; color:#e7eee9; }
+:root[data-theme="dark"] .builder-mode-tabs { background:#18231d; border-color:#34443a; }
+:root[data-theme="dark"] .builder-mode-tabs button.active { background:#347b53; color:#fff; }
+@media (max-width:760px) {
+  .builder-form-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .builder-schedule-grid { grid-template-columns:repeat(5,minmax(155px,1fr)); }
+  .builder-mode-tabs { width:100%; }
+  .builder-mode-tabs button { flex:1; padding-inline:8px; font-size:.82rem; }
+}
+@media (max-width:480px) { .builder-form-grid { grid-template-columns:minmax(0,1fr); } }
+
+
+/* Semester workload analytics */
+.analytics-strip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 20px; }
+.analytics-strip article { display:grid; gap:5px; padding:16px 18px; border:1px solid var(--line); border-radius:14px; background:var(--cream); }
+.analytics-strip article > span { color:var(--muted); font-size:.68rem; font-weight:700; letter-spacing:.07em; }
+.analytics-strip article strong { color:var(--ink); font-size:1.55rem; line-height:1.2; }
+.analytics-strip article small { color:var(--muted); font-size:.75rem; }
+:root[data-theme="dark"] .analytics-strip article { background:#18231d; border-color:#2b3931; }
+@media (max-width:760px) { .analytics-strip { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; } .analytics-strip article { padding:12px 9px; } .analytics-strip article strong { font-size:1.2rem; } .analytics-strip article > span { font-size:.58rem; } .analytics-strip article small { font-size:.66rem; } }
+@media (max-width:480px) { .analytics-strip { grid-template-columns:1fr; } .analytics-strip article { grid-template-columns:1fr auto; align-items:center; } .analytics-strip article small { grid-column:1; } .analytics-strip article strong { grid-column:2; grid-row:1 / span 2; } }
+
+
+.builder-export-actions { display:flex; flex-wrap:wrap; gap:9px; margin:14px 0; }
+@media print {
+  body * { visibility:hidden !important; }
+  .builder-result, .builder-result * { visibility:visible !important; }
+  .builder-result { position:absolute; inset:0; width:100%; border:0 !important; box-shadow:none !important; }
+  .builder-export-actions, .app-header, .sidebar, .bottom-nav, .builder-page > :not(.builder-result) { display:none !important; }
+  .builder-schedule-grid { grid-template-columns:repeat(5,1fr) !important; overflow:visible !important; }
+  .builder-day { break-inside:avoid; }
+}
+
+
+/* Academic calendar and reminder controls */
+.calendar-form-card form { display:grid; gap:14px; }
+.calendar-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; margin:8px 0; }
+.calendar-form-grid label { display:grid; gap:6px; color:var(--muted); font-size:.82rem; font-weight:600; }
+.calendar-form-grid input, .calendar-form-grid select, .calendar-form-grid textarea { width:100%; min-width:0; padding:11px 12px; border:1px solid var(--line); border-radius:9px; background:var(--cream); color:var(--ink); font:inherit; }
+.calendar-description { grid-column:1/-1; }
+.calendar-notification-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:16px 0; padding:15px 17px; border:1px solid var(--line); border-radius:13px; background:var(--cream); }
+.calendar-notification-bar p { margin:4px 0 0; color:var(--muted); font-size:.8rem; }
+.academic-event-list { display:grid; gap:10px; }
+.academic-event { display:grid; grid-template-columns:64px minmax(0,1fr) auto; align-items:center; gap:14px; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--cream); }
+.academic-event-date { display:grid; justify-items:center; gap:2px; padding:9px 5px; border-radius:10px; background:#eaf2ec; color:#173f2d; }
+.academic-event-date strong { font-size:1.4rem; }
+.academic-event-date span { font-size:.68rem; }
+.academic-event-main { min-width:0; }
+.academic-event-main h4 { margin:5px 0; font-size:.95rem; }
+.academic-event-main p { margin:4px 0; color:var(--muted); font-size:.82rem; }
+.academic-event-main small { color:var(--muted); font-size:.73rem; }
+.event-type-tag { display:inline-flex; padding:3px 7px; border-radius:20px; background:#e9eef4; color:#38516b; font-size:.65rem; font-weight:700; }
+.event-type-tag.exam, .event-type-tag.test { background:#f8e9e6; color:#984d3d; }
+.event-type-tag.assignment, .event-type-tag.registration { background:#fff1d9; color:#865c1f; }
+.event-type-tag.lecture { background:#e5f1e9; color:#286044; }
+:root[data-theme="dark"] .calendar-notification-bar, :root[data-theme="dark"] .academic-event { background:#202d25; border-color:#34443a; }
+:root[data-theme="dark"] .academic-event-date { background:#254b37; color:#e7eee9; }
+:root[data-theme="dark"] .event-type-tag { background:#34443a; color:#dce8df; }
+@media (max-width:760px) { .calendar-form-grid { grid-template-columns:minmax(0,1fr); } .calendar-notification-bar { align-items:flex-start; flex-direction:column; } .academic-event { grid-template-columns:52px minmax(0,1fr); gap:10px; } .academic-event > button { grid-column:2; justify-self:start; } }
+
+
+.builder-export-actions, .builder-profile-tools { display:flex; flex-wrap:wrap; align-items:end; gap:9px; margin:14px 0; }
+.builder-profile-tools { padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--cream); }
+.builder-profile-tools label { display:grid; gap:5px; min-width:170px; flex:1; color:var(--muted); font-size:.78rem; font-weight:600; }
+.builder-profile-tools input, .builder-profile-tools select { min-width:0; width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--cream); color:var(--ink); font:inherit; }
+:root[data-theme="dark"] .builder-profile-tools { background:#202d25; border-color:#34443a; }
+@media (max-width:760px) { .builder-profile-tools { align-items:stretch; } .builder-profile-tools label { flex-basis:100%; } .builder-profile-tools button { flex:1 1 45%; } }
+
+
+.curriculum-calendar-row { grid-template-columns:64px minmax(0,1fr) minmax(145px,auto); }
+.curriculum-calendar-row .academic-event-date { min-height:54px; }
+.curriculum-calendar-row .academic-event-main h4 { font-size:.9rem; }
+.curriculum-calendar-date { color:var(--ink); font-size:.78rem; font-weight:650; white-space:nowrap; }
+.calendar-source-link { margin:10px 0 18px; font-size:.82rem; }
+.calendar-form-actions, .academic-event-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.academic-event-actions { justify-content:flex-end; }
+.academic-event-actions button { white-space:nowrap; }
+:root[data-theme="dark"] .curriculum-calendar-date { color:var(--ink); }
+@media (max-width:760px) {
+  .curriculum-calendar-row { grid-template-columns:52px minmax(0,1fr); }
+  .curriculum-calendar-date { grid-column:2; white-space:normal; }
+  .academic-event-actions { grid-column:2; justify-content:flex-start; }
+}

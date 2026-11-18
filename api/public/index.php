@@ -7,6 +7,7 @@ require_once __DIR__ . '/../src/CurriculumRepository.php';
 require_once __DIR__ . '/../src/PortalClient.php';
 require_once __DIR__ . '/../src/CurriculumParser.php';
 require_once __DIR__ . '/../src/CurriculumService.php';
+require_once __DIR__ . '/../src/AcademicCalendarService.php';
 require_once __DIR__ . '/../src/TimetableImportRepository.php';
 require_once __DIR__ . '/../src/TimetableDocumentExtractor.php';
 
@@ -49,11 +50,18 @@ try {
     }
 
     $studentEndpoint =
-        ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable'], true))
+        ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable', '/api/academic-calendar'], true))
         || ($method === 'POST' && in_array($path, ['/api/curriculum', '/api/timetable/import', '/api/timetable/edit'], true))
         || ($method === 'DELETE' && $path === '/api/timetable');
 
     $authenticatedUserId = $studentEndpoint ? requireSupabaseUser() : null;
+
+    // The official academic calendar is fetched directly from the university portal.
+    // It does not depend on the application's database being available.
+    if ($method === 'GET' && $path === '/api/academic-calendar') {
+        $calendar = (new AcademicCalendarService())->fetch();
+        respond(200, $calendar);
+    }
 
     $db = Database::connection();
     $repository = new CurriculumRepository($db);

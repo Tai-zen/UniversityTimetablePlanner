@@ -1,5 +1,8 @@
 FROM php:8.3-apache
 
+ENV CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt \
+    SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
@@ -13,6 +16,7 @@ RUN apt-get update \
         imagemagick \
         tesseract-ocr \
         tesseract-ocr-eng \
+    && update-ca-certificates \
     && docker-php-ext-install -j"$(nproc)" curl dom mbstring pdo_pgsql zip \
     && a2enmod rewrite headers \
     && printf 'upload_max_filesize=16M\npost_max_size=18M\nmax_file_uploads=1\n' > /usr/local/etc/php/conf.d/uploads.ini \

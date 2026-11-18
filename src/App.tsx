@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
+import TimetableBuilder from "./components/TimetableBuilder";
+import AcademicCalendar from "./components/AcademicCalendar";
+import { findScheduleConflicts, toMinutes, type ScheduleSlot } from "./lib/schedule-engine";
 
 type View =
   | "register"
@@ -10,6 +13,8 @@ type View =
   | "courses"
   | "home"
   | "class"
+  | "planner"
+  | "calendar"
   | "exam"
   | "notifications"
   | "profile";
@@ -288,6 +293,8 @@ const navItems: { id: View; label: string; icon: IconName }[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "courses", label: "My Courses", icon: "book" },
   { id: "class", label: "Class Timetable", icon: "calendar" },
+  { id: "planner", label: "Timetable Generator", icon: "sparkle" },
+  { id: "calendar", label: "Academic Calendar", icon: "calendar" },
   { id: "exam", label: "Exam Timetable", icon: "exam" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "profile", label: "Profile & Settings", icon: "user" },
@@ -946,6 +953,7 @@ function formatUpcomingDate(date: Date): string {
 
 function Home({ setView, displayName, profile }: { setView: (v: View) => void; displayName: string; profile: StudentAcademicProfile | null }) {
   const [courseCount, setCourseCount] = useState<number | null>(null);
+  const [weeklyLectureHours, setWeeklyLectureHours] = useState<number | null>(null);
   const [savedCoursesPreview, setSavedCoursesPreview] = useState<CurriculumCourse[]>([]);
   const [classImport, setClassImport] = useState<TimetableImport | null>(null);
   const [examImport, setExamImport] = useState<TimetableImport | null>(null);
@@ -992,6 +1000,12 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
         setSavedCoursesPreview(preview);
         setClassImport(classResult.import);
         setExamImport(examResult.import);
+        const lectureMinutes = (classResult.import?.entries || []).reduce((total, entry) => {
+          const start = toMinutes(entry.startTime);
+          const end = toMinutes(entry.endTime);
+          return start !== null && end !== null && end > start ? total + end - start : total;
+        }, 0);
+        setWeeklyLectureHours(lectureMinutes / 60);
       } catch (err) {
         if (active) setDashboardError(err instanceof Error ? err.message : "Some dashboard information could not be loaded.");
       } finally {
@@ -1013,6 +1027,11 @@ function Home({ setView, displayName, profile }: { setView: (v: View) => void; d
           <p>{profile ? `${profile.programme_label} · ${profile.level} Level · ${profile.semester}` : "Your academic details will appear here once your profile is complete."}</p>
         </div>
         <button className="secondary edit-semester" onClick={() => setView("setup")}><Icon name="edit" size={17} /> Edit academic profile</button>
+      </section>
+      <section className="analytics-strip" aria-label="Academic analytics">
+        <article><span>SELECTED COURSES</span><strong>{dashboardLoading ? "—" : courseCount ?? 0}</strong><small>Courses this semester</small></article>
+        <article><span>TOTAL COURSE UNITS</span><strong>{dashboardLoading ? "—" : savedCoursesPreview.reduce((sum, course) => sum + course.units, 0)}</strong><small>Selected academic units</small></article>
+        <article><span>WEEKLY LECTURE HOURS</span><strong>{dashboardLoading || weeklyLectureHours === null ? "—" : weeklyLectureHours.toFixed(1)}</strong><small>Based on uploaded class timetable</small></article>
       </section>
       <section className="hero-card">
         <div className="next-label"><span>YOUR TIMETABLE</span><b>{classImport || examImport ? "Your schedules are saved" : "Ready when you are"}</b></div>
@@ -1241,9 +1260,14 @@ function UploadPanel({ type, onComplete }: { type: "class" | "exam"; onComplete:
 }
 
 function TimetableTable({ data }: { data: TimetableImport }) {
+  const conflicts = findScheduleConflicts(data.entries.map((entry, index): ScheduleSlot => ({
+    id: `saved-${index}`, code: entry.code, title: entry.title, day: entry.day,
+    startTime: entry.startTime, endTime: entry.endTime, venue: entry.venue, source: "official",
+  })));
   return (
     <section className="course-section timetable-results">
       <div className="section-title"><div><div><h3>Extracted timetable</h3><p>{data.entries.length} rows extracted from {data.fileName}</p></div></div><span>Saved to your account</span></div>
+      {conflicts.length > 0 && <p className="auth-feedback error" role="alert">This timetable contains {conflicts.length} overlapping lecture pair(s). Review the conflicting rows before relying on this schedule.</p>}
       <div className="table-scroll">
         <table className="extracted-table">
           <thead><tr><th>Course code</th><th>Course title</th><th>Day</th><th>Date</th><th>Start</th><th>End</th><th>Venue</th></tr></thead>
@@ -1303,6 +1327,15 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
     if (!saved) return;
     const validEntries = editedEntries.filter((entry) => entry.code.trim());
     if (!validEntries.length) { setError("Add at least one course row before saving."); return; }
+    const conflicts = findScheduleConflicts(validEntries.map((entry, index): ScheduleSlot => ({
+      id: `edited-${index}`, code: entry.code, title: entry.title, day: entry.day,
+      startTime: entry.startTime, endTime: entry.endTime, venue: entry.venue, source: "official",
+    })));
+    if (conflicts.length) {
+      const first = conflicts[0];
+      setError(`Cannot save: ${first.first.code} overlaps with ${first.second.code} on ${first.first.day}. Resolve all ${conflicts.length} conflict(s) first.`);
+      return;
+    }
     setSavingEdits(true);
     setError("");
     try {
@@ -1620,6 +1653,8 @@ export default function App() {
         {view === "home" && <Home setView={setView} displayName={displayName} profile={academicProfile} />}
         {view === "courses" && <Courses setView={setView} />}
         {view === "class" && <ClassTimetable />}
+        {view === "planner" && <TimetableBuilder />}
+        {view === "calendar" && <AcademicCalendar />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
         {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} darkMode={darkMode} onToggleDarkMode={toggleDarkMode} />}
