@@ -4,6 +4,7 @@ import {
   findScheduleConflicts,
   generateConflictFreeSchedule,
   normalizeDay,
+  toMinutes,
   validateSlot,
   type ScheduleCourse,
   type ScheduleSlot,
@@ -15,6 +16,48 @@ type Mode = "official" | "manual";
 
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+function escapeCalendarText(value: string): string {
+  return value.replace(/\\\\/g, "\\\\\\\\").replace(/;/g, "\\\\;").replace(/,/g, "\\\\,").replace(/\\r?\\n/g, "\\\\n");
+}
+
+function exportCalendar(slots: ScheduleSlot[]) {
+  const dayIndex = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const now = new Date();
+  const events = slots.map((slot) => {
+    const targetDay = dayIndex.indexOf(normalizeDay(slot.day));
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    date.setDate(date.getDate() + ((targetDay - date.getDay() + 7) % 7));
+    const start = toMinutes(slot.startTime)!;
+    const end = toMinutes(slot.endTime)!;
+    if (date.toDateString() === now.toDateString() && start <= now.getHours() * 60 + now.getMinutes()) date.setDate(date.getDate() + 7);
+    const stamp = (minutes: number) => {
+      const value = new Date(date);
+      value.setMinutes(minutes);
+      return value.getFullYear().toString().padStart(4, "0")
+        + String(value.getMonth() + 1).padStart(2, "0")
+        + String(value.getDate()).padStart(2, "0")
+        + "T" + String(value.getHours()).padStart(2, "0")
+        + String(value.getMinutes()).padStart(2, "0") + "00";
+    };
+    return [
+      "BEGIN:VEVENT",
+      `UID:${slot.id}@academic-planner`,
+      `DTSTART:${stamp(start)}`,
+      `DTEND:${stamp(end)}`,
+      `SUMMARY:${escapeCalendarText(slot.code + " - " + slot.title)}`,
+      `LOCATION:${escapeCalendarText(slot.venue)}`,
+      "END:VEVENT",
+    ].join("\\r\\n");
+  });
+  const calendar = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Academic Planner//Timetable//EN", ...events, "END:VCALENDAR"].join("\\r\\n");
+  const url = window.URL.createObjectURL(new Blob([calendar], { type: "text/calendar;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "my-weekly-timetable.ics";
+  link.click();
+  window.URL.revokeObjectURL(url);
+}
 
 export default function TimetableBuilder() {
   const [mode, setMode] = useState<Mode>("official");
@@ -156,6 +199,7 @@ export default function TimetableBuilder() {
       <div className="builder-actions"><button className="primary" onClick={generate} disabled={loading && mode === "official"}>Generate weekly timetable</button></div>
       {generated && <section className="course-section builder-result">
         <div className="section-title"><div><div><h3>Your generated weekly timetable</h3><p>One non-overlapping lecture slot is selected for each course.</p></div></div><span>{generated.length} courses</span></div>
+        <div className="builder-export-actions"><button className="secondary" onClick={() => exportCalendar(generated)}>Export calendar (.ics)</button><button className="secondary" onClick={() => window.print()}>Print / save as PDF</button></div>
         <div className="builder-schedule-grid">
           {DAYS.map((day) => <div className="builder-day" key={day}><h4>{day}</h4>{generated.filter((slot) => normalizeDay(slot.day) === day).map((slot) => <article className="builder-event" key={slot.id}><strong>{slot.code}</strong><span>{slot.title}</span><small>{slot.startTime}–{slot.endTime}</small><small>{slot.venue || "Venue not specified"}</small></article>)}</div>)}
         </div>
