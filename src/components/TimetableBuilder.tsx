@@ -18,7 +18,7 @@ const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 function escapeCalendarText(value: string): string {
-  return value.replace(/\\\\/g, "\\\\\\\\").replace(/;/g, "\\\\;").replace(/,/g, "\\\\,").replace(/\\r?\\n/g, "\\\\n");
+  return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
 function exportCalendar(slots: ScheduleSlot[]) {
@@ -42,15 +42,16 @@ function exportCalendar(slots: ScheduleSlot[]) {
     };
     return [
       "BEGIN:VEVENT",
-      `UID:${slot.id}@academic-planner`,
-      `DTSTART:${stamp(start)}`,
-      `DTEND:${stamp(end)}`,
-      `SUMMARY:${escapeCalendarText(slot.code + " - " + slot.title)}`,
-      `LOCATION:${escapeCalendarText(slot.venue)}`,
+      "UID:" + slot.id + "@academic-planner",
+      "DTSTART:" + stamp(start),
+      "DTEND:" + stamp(end),
+      "RRULE:FREQ=WEEKLY",
+      "SUMMARY:" + escapeCalendarText(slot.code + " - " + slot.title),
+      "LOCATION:" + escapeCalendarText(slot.venue),
       "END:VEVENT",
-    ].join("\\r\\n");
+    ].join("\r\n");
   });
-  const calendar = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Academic Planner//Timetable//EN", ...events, "END:VCALENDAR"].join("\\r\\n");
+  const calendar = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Academic Planner//Timetable//EN", ...events, "END:VCALENDAR"].join("\r\n");
   const url = window.URL.createObjectURL(new Blob([calendar], { type: "text/calendar;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
