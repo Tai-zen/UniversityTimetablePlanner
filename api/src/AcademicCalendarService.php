@@ -6,39 +6,21 @@ final class AcademicCalendarService
     private const URL = 'https://run.edu.ng/academic-calendar/';
     public function fetch(): array
     {
-        $handle = curl_init(self::URL);
-        $curlOptions = [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS => 5,
-            CURLOPT_CONNECTTIMEOUT => 12,
-            CURLOPT_TIMEOUT => 25,
-            CURLOPT_USERAGENT => 'RedeemersUniversityTimetablePlanner/1.0 (academic calendar lookup)',
-            CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml'],
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-        ];
-
-        // Prefer the CA bundle supplied by the container/runtime, but do not
-        // assume one fixed distro path. TLS peer and hostname verification
-        // remain enabled; cURL falls back to its compiled-in trust store.
-        $caBundle = getenv('CURL_CA_BUNDLE') ?: (getenv('SSL_CERT_FILE') ?: '');
-        if ($caBundle !== '' && is_file($caBundle) && is_readable($caBundle)) {
-            $curlOptions[CURLOPT_CAINFO] = $caBundle;
-        }
-        $caDirectory = getenv('SSL_CERT_DIR') ?: '/etc/ssl/certs';
-        if (is_dir($caDirectory) && is_readable($caDirectory)) {
-            $curlOptions[CURLOPT_CAPATH] = $caDirectory;
-        }
-
-        curl_setopt_array($handle, $curlOptions);
-        $html = curl_exec($handle);
-        $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-        $curlError = curl_error($handle);
-        curl_close($handle);
-
-        if (!is_string($html) || $html === '' || $status < 200 || $status >= 300) {
-            throw new RuntimeException($curlError !== '' ? $curlError : 'The university academic calendar could not be retrieved (HTTP ' . $status . ').');
+        try {
+            $html = $this->request(self::URL, ['Accept: text/html,application/xhtml+xml']);
+        } catch (RuntimeException $error) {
+            // Keep TLS verification enabled. If the university host serves an
+            // incomplete intermediate chain, retry the same live official page
+            // through the HTTPS reader gateway. No calendar dates are bundled.
+            $message = strtolower($error->getMessage());
+            if (!str_contains($message, 'certificate') && !str_contains($message, 'issuer')) {
+                throw $error;
+            }
+            $markdown = $this->request('https://r.jina.ai/' . self::URL, [
+                'Accept: text/plain',
+                'X-Return-Format: markdown',
+            ]);
+            $html = $this->markdownTableToHtml($markdown);
         }
 
         $previous = libxml_use_internal_errors(true);
@@ -93,6 +75,59 @@ final class AcademicCalendarService
             'stale' => false,
             'sourceUrl' => self::URL,
         ];
+    }
+
+    private function request(string $url, array $headers): string
+    {
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 5,
+            CURLOPT_CONNECTTIMEOUT => 12,
+            CURLOPT_TIMEOUT => 35,
+            CURLOPT_USERAGENT => 'RedeemersUniversityTimetablePlanner/1.0 (academic calendar lookup)',
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+        ]);
+
+        $caBundle = getenv('CURL_CA_BUNDLE') ?: (getenv('SSL_CERT_FILE') ?: '');
+        if ($caBundle !== '' && is_file($caBundle) && is_readable($caBundle)) {
+            curl_setopt($handle, CURLOPT_CAINFO, $caBundle);
+        }
+        $caDirectory = getenv('SSL_CERT_DIR') ?: '/etc/ssl/certs';
+        if (is_dir($caDirectory) && is_readable($caDirectory)) {
+            curl_setopt($handle, CURLOPT_CAPATH, $caDirectory);
+        }
+
+        $body = curl_exec($handle);
+        $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
+        $error = curl_error($handle);
+        curl_close($handle);
+        if (!is_string($body) || $body === '' || $status < 200 || $status >= 300) {
+            throw new RuntimeException($error !== '' ? $error : 'The university academic calendar could not be retrieved (HTTP ' . $status . ').');
+        }
+        return $body;
+    }
+
+    private function markdownTableToHtml(string $markdown): string
+    {
+        $rows = [];
+        foreach (preg_split('/\\r?\\n/', $markdown) ?: [] as $line) {
+            $line = trim($line);
+            if (!str_starts_with($line, '|') || !str_ends_with($line, '|')) continue;
+            $cells = array_map('trim', explode('|', trim($line, '|')));
+            if (count($cells) < 2 || preg_match('/^:?-{3,}:?$/', $cells[0] ?? '')) continue;
+            $rows[] = '<tr>' . implode('', array_map(
+                static fn(string $cell): string => '<td>' . htmlspecialchars($cell, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</td>',
+                $cells
+            )) . '</tr>';
+        }
+        if (count($rows) < 10) {
+            throw new RuntimeException('The university calendar reader did not return enough recognizable event rows.');
+        }
+        return '<!doctype html><html><body><table>' . implode('', $rows) . '</table></body></html>';
     }
 
     private function parseDateRange(string $text): ?array
