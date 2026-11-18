@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Redeemer's University Academic Planner",
+  "short_name": "Academic Planner",
+  "description": "Organise courses, timetables, academic dates and reminders.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101713",
+  "theme_color": "#174b37",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
