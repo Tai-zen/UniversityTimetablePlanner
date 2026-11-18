@@ -56,17 +56,19 @@ try {
 
     $authenticatedUserId = $studentEndpoint ? requireSupabaseUser() : null;
 
+    // The official academic calendar is fetched directly from the university portal.
+    // It does not depend on the application's database being available.
+    if ($method === 'GET' && $path === '/api/academic-calendar') {
+        $calendar = (new AcademicCalendarService())->fetch();
+        respond(200, $calendar);
+    }
+
     $db = Database::connection();
     $repository = new CurriculumRepository($db);
     $service = new CurriculumService($repository, new PortalClient(), new CurriculumParser());
     $timetableRepository = new TimetableImportRepository($db);
     $body = json_decode(file_get_contents('php://input') ?: '{}', true);
     if (!is_array($body)) $body = [];
-
-    if ($method === 'GET' && $path === '/api/academic-calendar') {
-        $calendar = (new AcademicCalendarService())->fetch();
-        respond(200, $calendar);
-    }
 
     if ($method === 'GET' && $path === '/api/curriculum/options') {
         respond(200, $service->getOptions());
