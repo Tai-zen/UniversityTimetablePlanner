@@ -118,7 +118,7 @@ final class AcademicCalendarService
         foreach (preg_split('/\\r?\\n/', $markdown) ?: [] as $line) {
             $line = trim($line);
             if (preg_match('/^#{1,6}\\s+(FIRST SEMESTER|SECOND SEMESTER)\\b/i', $line, $heading)) {
-                $parts[] = '<h3>' . htmlspecialchars(strtoupper($heading[1]), ENT_QUOTES, 'UTF-8') . '</h3>';
+                $parts[] = '</table><h3>' . htmlspecialchars(strtoupper($heading[1]), ENT_QUOTES, 'UTF-8') . '</h3><table>';
                 continue;
             }
             if (!str_starts_with($line, '|') || !str_ends_with($line, '|')) continue;
