@@ -13,6 +13,7 @@ import {
 type ImportedEntry = { code: string; title: string; day: string; startTime: string; endTime: string; venue: string };
 type ImportedTimetable = { entries: ImportedEntry[] } | null;
 type Mode = "official" | "manual";
+type SavedProfile = { id: string; name: string; entries: ScheduleSlot[]; updated_at: string };
 
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -69,6 +70,10 @@ export default function TimetableBuilder() {
   const [manualSlots, setManualSlots] = useState<ScheduleSlot[]>([]);
   const [generated, setGenerated] = useState<ScheduleSlot[] | null>(null);
   const [message, setMessage] = useState("");
+  const [profileName, setProfileName] = useState("");
+  const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
+  const [selectedProfileId, setSelectedProfileId] = useState("");
+  const [profileError, setProfileError] = useState("");
   const [draft, setDraft] = useState({ code: "", title: "", day: "Monday", startTime: "09:00 AM", endTime: "10:00 AM", venue: "" });
 
   useEffect(() => {
@@ -125,6 +130,56 @@ export default function TimetableBuilder() {
   const courses = mode === "official" ? officialCourses : manualCourses;
   const invalidOptions = courses.flatMap((course) => course.options.filter((slot) => validateSlot(slot)).map((slot) => ({ slot, reason: validateSlot(slot)! })));
   const conflicts = generated ? findScheduleConflicts(generated) : [];
+
+  useEffect(() => {
+    let active = true;
+    supabase.from("student_timetable_profiles").select("id, name, entries, updated_at").order("updated_at", { ascending: false })
+      .then(({ data, error: loadError }) => {
+        if (!active) return;
+        if (loadError) setProfileError(loadError.message);
+        else setSavedProfiles((data || []) as SavedProfile[]);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const saveProfile = async () => {
+    if (!generated?.length) return;
+    if (!profileName.trim()) { setProfileError("Give this timetable profile a name first."); return; }
+    const conflicts = findScheduleConflicts(generated);
+    if (conflicts.length) { setProfileError("Resolve timetable conflicts before saving this profile."); return; }
+    setProfileError("");
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) { setProfileError(userError?.message || "Please sign in again."); return; }
+    const { data, error: saveError } = await supabase.from("student_timetable_profiles").upsert({
+      user_id: user.id, name: profileName.trim(), entries: generated,
+    }, { onConflict: "user_id,name" }).select("id, name, entries, updated_at").single();
+    if (saveError) { setProfileError(saveError.message); return; }
+    setSavedProfiles((current) => [data as SavedProfile, ...current.filter((item) => item.id !== data.id)]);
+    setSelectedProfileId(data.id);
+    setMessage("Timetable profile saved.");
+  };
+
+  const loadSavedProfile = () => {
+    const profile = savedProfiles.find((item) => item.id === selectedProfileId);
+    if (!profile) return;
+    const entries = Array.isArray(profile.entries) ? profile.entries : [];
+    const conflicts = findScheduleConflicts(entries);
+    if (conflicts.length) { setProfileError("This saved profile contains overlapping entries."); return; }
+    setGenerated(entries);
+    setProfileError("");
+    setMessage("Loaded " + profile.name + ".");
+  };
+
+  const compareSavedProfile = () => {
+    const profile = savedProfiles.find((item) => item.id === selectedProfileId);
+    if (!profile || !generated) return;
+    const previous = Array.isArray(profile.entries) ? profile.entries : [];
+    const previousSummary = previous.map((item) => item.code + " " + item.day + " " + item.startTime + "–" + item.endTime).sort();
+    const currentSummary = generated.map((item) => item.code + " " + item.day + " " + item.startTime + "–" + item.endTime).sort();
+    const added = currentSummary.filter((item) => !previousSummary.includes(item));
+    const removed = previousSummary.filter((item) => !currentSummary.includes(item));
+    setMessage("Compared with " + profile.name + ": " + added.length + " added slot(s), " + removed.length + " removed slot(s).");
+  };
 
   const addManualSlot = () => {
     const slot: ScheduleSlot = { ...draft, id: `manual-${Date.now()}`, source: "manual" };
@@ -201,6 +256,14 @@ export default function TimetableBuilder() {
       {generated && <section className="course-section builder-result">
         <div className="section-title"><div><div><h3>Your generated weekly timetable</h3><p>One non-overlapping lecture slot is selected for each course.</p></div></div><span>{generated.length} courses</span></div>
         <div className="builder-export-actions"><button className="secondary" onClick={() => exportCalendar(generated)}>Export calendar (.ics)</button><button className="secondary" onClick={() => window.print()}>Print / save as PDF</button></div>
+        <div className="builder-profile-tools">
+          <label>Save this arrangement<input value={profileName} onChange={(event) => setProfileName(event.target.value)} placeholder="e.g. Semester option A" /></label>
+          <button className="secondary" onClick={() => void saveProfile()}>Save profile</button>
+          <label>Saved profiles<select value={selectedProfileId} onChange={(event) => setSelectedProfileId(event.target.value)}><option value="">Choose a profile</option>{savedProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></label>
+          <button className="secondary" disabled={!selectedProfileId} onClick={loadSavedProfile}>Load profile</button>
+          <button className="secondary" disabled={!selectedProfileId} onClick={compareSavedProfile}>Compare</button>
+        </div>
+        {profileError && <p className="auth-feedback error" role="alert">{profileError}</p>}
         <div className="builder-schedule-grid">
           {DAYS.map((day) => <div className="builder-day" key={day}><h4>{day}</h4>{generated.filter((slot) => normalizeDay(slot.day) === day).map((slot) => <article className="builder-event" key={slot.id}><strong>{slot.code}</strong><span>{slot.title}</span><small>{slot.startTime}–{slot.endTime}</small><small>{slot.venue || "Venue not specified"}</small></article>)}</div>)}
         </div>
