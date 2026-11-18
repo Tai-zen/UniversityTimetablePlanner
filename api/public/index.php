@@ -60,6 +60,8 @@ try {
     $authenticatedUserId = ($studentEndpoint || $adminEndpoint) ? requireSupabaseUser() : null;
     if ($adminEndpoint) requireSupabaseAdmin();
 
+    $body = json_decode(file_get_contents('php://input') ?: '{}', true);
+    if (!is_array($body)) $body = [];
     $db = Database::connection();
     $adminService = new AdminService($db);
 
