@@ -3545,3 +3545,40 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
   .curriculum-calendar-date { grid-column:2; white-space:normal; }
   .academic-event-actions { grid-column:2; justify-content:flex-start; }
 }
+
+
+/* Admin workspace */
+.admin-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+.admin-stat-grid article,.admin-calendar-layout>.course-section{background:var(--surface,#fff);border:1px solid var(--line);border-radius:16px;padding:20px}
+.admin-stat-grid span,.admin-event-row small,.admin-table td small{display:block;color:var(--muted);font-size:12px}
+.admin-stat-grid strong{display:block;font:800 30px Manrope;margin-top:8px}
+.admin-tabs{display:flex;gap:8px;margin:18px 0}
+.admin-tabs button{border:1px solid var(--line);background:var(--surface,#fff);color:var(--ink);padding:10px 16px;border-radius:10px}
+.admin-tabs button.selected{background:var(--green);color:white;border-color:var(--green)}
+.admin-table-wrap{overflow:auto}.admin-table{width:100%;border-collapse:collapse;min-width:680px}
+.admin-table th,.admin-table td{text-align:left;padding:13px;border-bottom:1px solid var(--line);font-size:12px}
+.admin-table th{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+.admin-table em{display:inline-block;font-style:normal;font-size:10px;color:var(--green-2);margin-top:4px}
+.admin-calendar-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.admin-event-form{display:grid;gap:13px}.admin-event-form label{display:grid;gap:6px;color:var(--muted);font-size:12px;font-weight:700}
+.admin-event-form input,.admin-event-form textarea,.admin-event-form select{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#fff);color:var(--ink)}
+.admin-event-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.admin-event-row strong{font-size:13px}.admin-event-row small{margin-top:4px}
+@media(max-width:850px){.admin-calendar-layout{grid-template-columns:1fr}.admin-stat-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.admin-stat-grid{grid-template-columns:1fr}.admin-page .page-title-row{align-items:flex-start}}
+/* Consistent dark surfaces across authentication, setup, forms, dialogs and dashboard containers. */
+:root[data-theme="dark"]{
+ color-scheme:dark;--ink:#e7eee9;--muted:#a0aea5;--cream:#101713;--line:#2b3930;--surface:#18231c;
+ --green:#1c5b3e;--green-2:#55ad7b;background:#101713;color:var(--ink)
+}
+:root[data-theme="dark"] body,:root[data-theme="dark"] .app-shell,:root[data-theme="dark"] .setup-page{background:#101713;color:var(--ink)}
+:root[data-theme="dark"] .app-header,:root[data-theme="dark"] .course-section,:root[data-theme="dark"] .settings-card,:root[data-theme="dark"] .profile-card,:root[data-theme="dark"] .account-links>button,:root[data-theme="dark"] .theme-setting-card,:root[data-theme="dark"] .auth-form-panel,:root[data-theme="dark"] .auth-page,:root[data-theme="dark"] .setup-header,:root[data-theme="dark"] .selection-card,:root[data-theme="dark"] .search-box,:root[data-theme="dark"] .admin-stat-grid article,:root[data-theme="dark"] .admin-calendar-layout>.course-section{background:#18231c;color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .field input,:root[data-theme="dark"] .field select,:root[data-theme="dark"] .select-like,:root[data-theme="dark"] .search-box input,:root[data-theme="dark"] .admin-event-form input,:root[data-theme="dark"] .admin-event-form textarea,:root[data-theme="dark"] .admin-event-form select,:root[data-theme="dark"] .admin-tabs button,:root[data-theme="dark"] .admin-table{background:#121b15;color:var(--ink);border-color:#34443a}
+:root[data-theme="dark"] .field>span,:root[data-theme="dark"] .selection-card strong,:root[data-theme="dark"] .profile-card h3,:root[data-theme="dark"] .course-section h3,:root[data-theme="dark"] .admin-event-row strong{color:var(--ink)}
+:root[data-theme="dark"] .secondary,:root[data-theme="dark"] .portal-btn{background:#202d24;color:#e7eee9;border-color:#3a4b40}
+:root[data-theme="dark"] .setup-header{background:#18231c}
+:root[data-theme="dark"] .success-note,:root[data-theme="dark"] .import-note{background:#1b3325;color:#b9e5c8;border-color:#315b40}
+:root[data-theme="dark"] .selection-card:hover,:root[data-theme="dark"] .selection-card.selected{background:#20372a}
+:root[data-theme="dark"] .admin-tabs button.selected{background:var(--green);color:white}
+:root[data-theme="dark"] .dashboard-course-chip,:root[data-theme="dark"] .notification-examples,:root[data-theme="dark"] .permission-card{background:#18231c;border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] input,:root[data-theme="dark"] textarea,:root[data-theme="dark"] select{color-scheme:dark}
