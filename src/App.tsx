@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import TimetableBuilder from "./components/TimetableBuilder";
+import { findScheduleConflicts, type ScheduleSlot } from "./lib/schedule-engine";
 
 type View =
   | "register"
@@ -1244,9 +1245,14 @@ function UploadPanel({ type, onComplete }: { type: "class" | "exam"; onComplete:
 }
 
 function TimetableTable({ data }: { data: TimetableImport }) {
+  const conflicts = findScheduleConflicts(data.entries.map((entry, index): ScheduleSlot => ({
+    id: `saved-${index}`, code: entry.code, title: entry.title, day: entry.day,
+    startTime: entry.startTime, endTime: entry.endTime, venue: entry.venue, source: "official",
+  })));
   return (
     <section className="course-section timetable-results">
       <div className="section-title"><div><div><h3>Extracted timetable</h3><p>{data.entries.length} rows extracted from {data.fileName}</p></div></div><span>Saved to your account</span></div>
+      {conflicts.length > 0 && <p className="auth-feedback error" role="alert">This timetable contains {conflicts.length} overlapping lecture pair(s). Review the conflicting rows before relying on this schedule.</p>}
       <div className="table-scroll">
         <table className="extracted-table">
           <thead><tr><th>Course code</th><th>Course title</th><th>Day</th><th>Date</th><th>Start</th><th>End</th><th>Venue</th></tr></thead>
@@ -1306,6 +1312,15 @@ function TimetablePage({ type }: { type: "class" | "exam" }) {
     if (!saved) return;
     const validEntries = editedEntries.filter((entry) => entry.code.trim());
     if (!validEntries.length) { setError("Add at least one course row before saving."); return; }
+    const conflicts = findScheduleConflicts(validEntries.map((entry, index): ScheduleSlot => ({
+      id: `edited-${index}`, code: entry.code, title: entry.title, day: entry.day,
+      startTime: entry.startTime, endTime: entry.endTime, venue: entry.venue, source: "official",
+    })));
+    if (conflicts.length) {
+      const first = conflicts[0];
+      setError(`Cannot save: ${first.first.code} overlaps with ${first.second.code} on ${first.first.day}. Resolve all ${conflicts.length} conflict(s) first.`);
+      return;
+    }
     setSavingEdits(true);
     setError("");
     try {
