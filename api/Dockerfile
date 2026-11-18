@@ -19,7 +19,7 @@ RUN apt-get update \
     && update-ca-certificates \
     && docker-php-ext-install -j"$(nproc)" curl dom mbstring pdo_pgsql zip \
     && a2enmod rewrite headers \
-    && printf 'upload_max_filesize=16M\\npost_max_size=18M\\nmax_file_uploads=1\\n' > /usr/local/etc/php/conf.d/uploads.ini \
+    && printf 'upload_max_filesize=16M\npost_max_size=18M\nmax_file_uploads=1\n' > /usr/local/etc/php/conf.d/uploads.ini \
     && sed -i 's/Listen 80/Listen 10000/' /etc/apache2/ports.conf \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
