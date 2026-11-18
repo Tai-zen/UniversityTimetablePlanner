@@ -19,11 +19,12 @@ const DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Satu
 
 export function normalizeDay(value: string): string {
   const day = value.trim().toLowerCase();
+  if (!day) return "";
   return DAY_ORDER.find((item) => item.toLowerCase() === day || item.toLowerCase().startsWith(day.slice(0, 3))) || "";
 }
 
 export function toMinutes(value: string): number | null {
-  const match = value.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  const match = value.trim().match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)?$/i);
   if (!match) return null;
   let hour = Number(match[1]);
   const minute = Number(match[2] || 0);
