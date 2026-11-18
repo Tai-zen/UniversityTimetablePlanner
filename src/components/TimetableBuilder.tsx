@@ -13,8 +13,8 @@ type ImportedEntry = { code: string; title: string; day: string; startTime: stri
 type ImportedTimetable = { entries: ImportedEntry[] } | null;
 type Mode = "official" | "manual";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\\/$/, "");
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export default function TimetableBuilder() {
   const [mode, setMode] = useState<Mode>("official");
@@ -56,20 +56,16 @@ export default function TimetableBuilder() {
   }, []);
 
   const officialCourses = useMemo<ScheduleCourse[]>(() => {
-    const grouped = new Map<string, ScheduleCourse>();
-    for (const [index, entry] of (official?.entries || []).entries()) {
+    return (official?.entries || []).flatMap((entry, index) => {
       const code = entry.code.trim().toUpperCase();
-      if (!code || !selectedCodes.includes(code)) continue;
+      if (!code || !selectedCodes.includes(code)) return [];
       const slot: ScheduleSlot = {
         id: `official-${index}`, code, title: entry.title || code,
         day: normalizeDay(entry.day), startTime: entry.startTime,
         endTime: entry.endTime, venue: entry.venue || "", source: "official",
       };
-      const current = grouped.get(code) || { code, title: slot.title, options: [] };
-      current.options.push(slot);
-      grouped.set(code, current);
-    }
-    return [...grouped.values()];
+      return [{ code: `${code}-session-${index}`, title: slot.title, options: [slot] }];
+    });
   }, [official, selectedCodes]);
 
   const manualCourses = useMemo<ScheduleCourse[]>(() => {
@@ -155,6 +151,7 @@ export default function TimetableBuilder() {
         </section>
       )}
 
+      {error && <p className="auth-feedback error" role="alert">{error}</p>}
       {message && <p className={message.startsWith("Generated") ? "auth-feedback success" : "auth-feedback error"} role="status">{message}</p>}
       <div className="builder-actions"><button className="primary" onClick={generate} disabled={loading && mode === "official"}>Generate weekly timetable</button></div>
       {generated && <section className="course-section builder-result">
