@@ -822,6 +822,7 @@ function Sidebar({
   displayName,
   initials,
   profile,
+  isAdmin,
 }: {
   view: View;
   setView: (v: View) => void;
@@ -831,6 +832,7 @@ function Sidebar({
   displayName: string;
   initials: string;
   profile: StudentAcademicProfile | null;
+  isAdmin: boolean;
 }) {
   return (
     <aside className={`sidebar ${open ? "open" : ""}`}>
@@ -1661,7 +1663,8 @@ export default function App() {
         {view === "calendar" && <AcademicCalendar />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
-        {view === "admin" && isAdmin && <AdminDashboard />}\n        {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} darkMode={darkMode} onToggleDarkMode={toggleDarkMode} />}
+        {view === "admin" && isAdmin && <AdminDashboard />}
+        {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} darkMode={darkMode} onToggleDarkMode={toggleDarkMode} />}
       </main>
       <nav className="bottom-nav">
         {navItems.filter((item) => item.id !== "admin" || isAdmin).slice(0, 5).map((item) => (
