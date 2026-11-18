@@ -23,7 +23,7 @@ export function normalizeDay(value: string): string {
 }
 
 export function toMinutes(value: string): number | null {
-  const match = value.trim().match(/^(\\d{1,2})(?::(\\d{2}))?\\s*(AM|PM)?$/i);
+  const match = value.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
   if (!match) return null;
   let hour = Number(match[1]);
   const minute = Number(match[2] || 0);
