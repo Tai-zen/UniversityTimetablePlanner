@@ -3438,3 +3438,37 @@ pre, code, .selected-file, .file-name, .profile-email { overflow-wrap: anywhere;
   color: #c4d1c8;
   background: #202d25;
 }
+
+
+/* Smart timetable generator */
+.builder-mode-tabs { display:flex; gap:8px; margin:18px 0; padding:5px; width:max-content; max-width:100%; border:1px solid var(--line); border-radius:12px; background:var(--cream); }
+.builder-mode-tabs button { border:0; border-radius:8px; padding:10px 15px; background:transparent; color:var(--muted); font:inherit; cursor:pointer; }
+.builder-mode-tabs button.active { background:var(--green); color:#fff; }
+.builder-panel { margin-bottom:18px; }
+.builder-course-list { display:grid; gap:8px; margin-top:14px; }
+.builder-course-option { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--cream); }
+.builder-course-option input { width:17px; height:17px; flex:0 0 auto; accent-color:var(--green-2); }
+.builder-course-option > span { display:grid; gap:4px; min-width:0; flex:1; }
+.builder-course-option strong { font-size:.9rem; }
+.builder-course-option small { color:var(--muted); line-height:1.45; }
+.builder-form-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; margin:16px 0; }
+.builder-form-grid label { display:grid; gap:6px; color:var(--muted); font-size:.82rem; font-weight:600; }
+.builder-form-grid input, .builder-form-grid select { width:100%; min-width:0; padding:11px 12px; border:1px solid var(--line); border-radius:9px; background:var(--cream); color:var(--ink); font:inherit; }
+.builder-actions { display:flex; justify-content:flex-end; margin:18px 0; }
+.builder-schedule-grid { display:grid; grid-template-columns:repeat(5,minmax(150px,1fr)); gap:10px; overflow-x:auto; padding-bottom:5px; }
+.builder-day { min-height:130px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--cream); }
+.builder-day h4 { margin:0 0 12px; font-size:.86rem; }
+.builder-event { display:grid; gap:4px; margin-bottom:8px; padding:10px; border-radius:9px; background:#eaf2ec; color:#173f2d; font-size:.78rem; }
+.builder-event span, .builder-event small { overflow-wrap:anywhere; }
+.builder-event small { opacity:.78; }
+:root[data-theme="dark"] .builder-day, :root[data-theme="dark"] .builder-course-option { background:#202d25; border-color:#34443a; color:var(--ink); }
+:root[data-theme="dark"] .builder-event { background:#254b37; color:#e7eee9; }
+:root[data-theme="dark"] .builder-mode-tabs { background:#18231d; border-color:#34443a; }
+:root[data-theme="dark"] .builder-mode-tabs button.active { background:#347b53; color:#fff; }
+@media (max-width:760px) {
+  .builder-form-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .builder-schedule-grid { grid-template-columns:repeat(5,minmax(155px,1fr)); }
+  .builder-mode-tabs { width:100%; }
+  .builder-mode-tabs button { flex:1; padding-inline:8px; font-size:.82rem; }
+}
+@media (max-width:480px) { .builder-form-grid { grid-template-columns:minmax(0,1fr); } }
