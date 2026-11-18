@@ -50,7 +50,7 @@ try {
     }
 
     $studentEndpoint =
-        ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable'], true))
+        ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable', '/api/academic-calendar'], true))
         || ($method === 'POST' && in_array($path, ['/api/curriculum', '/api/timetable/import', '/api/timetable/edit'], true))
         || ($method === 'DELETE' && $path === '/api/timetable');
 
