@@ -61,7 +61,7 @@ try {
     $body = json_decode(file_get_contents('php://input') ?: '{}', true);
     if (!is_array($body)) $body = [];
     $db = Database::connection();
-    $adminService = new AdminService($db);
+    $adminService = new AdminService();
 
     if ($method === 'GET' && $path === '/api/admin/users') {
         $users=$adminService->users();
