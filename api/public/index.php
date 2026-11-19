@@ -337,5 +337,6 @@ function requireSupabaseAdmin(): void
     curl_setopt_array($h,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>15,CURLOPT_HTTPHEADER=>['apikey: '.$key,'Authorization: Bearer '.$matches[1]]]);
     $body=curl_exec($h); $status=(int)curl_getinfo($h,CURLINFO_RESPONSE_CODE); curl_close($h);
     $user=is_string($body)?json_decode($body,true):null;
-    $configuredAdminEmail = strtolower(trim((string) Config::get('ADMIN_EMAIL', 'admin@planner.com')));\n    if($status!==200||!is_array($user)||($user['app_metadata']['role']??'')!=='admin'||strtolower((string)($user['email']??''))!==$configuredAdminEmail) respond(403,['error'=>'Administrator access required.']);
+    $configuredAdminEmail = strtolower(trim((string) Config::get('ADMIN_EMAIL', 'admin@planner.com')));
+    if($status!==200||!is_array($user)||($user['app_metadata']['role']??'')!=='admin'||strtolower((string)($user['email']??''))!==$configuredAdminEmail) respond(403,['error'=>'Administrator access required.']);
 }
