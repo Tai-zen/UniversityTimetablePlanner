@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import TimetableBuilder from "./components/TimetableBuilder";
-import AcademicCalendar from "./components/AcademicCalendar";
+import AdminDashboard from "./components/AdminDashboard";
 import { findScheduleConflicts, toMinutes, type ScheduleSlot } from "./lib/schedule-engine";
 
 type View =
@@ -14,10 +14,10 @@ type View =
   | "home"
   | "class"
   | "planner"
-  | "calendar"
   | "exam"
   | "notifications"
-  | "profile";
+  | "profile"
+  | "admin";
 
 type PortalOption = { value: string; label: string };
 type CurriculumCourse = { code: string; title: string; units: number; level: string; semester: string; category: "COMPULSORY" | "ELECTIVE" };
@@ -294,10 +294,10 @@ const navItems: { id: View; label: string; icon: IconName }[] = [
   { id: "courses", label: "My Courses", icon: "book" },
   { id: "class", label: "Class Timetable", icon: "calendar" },
   { id: "planner", label: "Timetable Generator", icon: "sparkle" },
-  { id: "calendar", label: "Academic Calendar", icon: "calendar" },
   { id: "exam", label: "Exam Timetable", icon: "exam" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "profile", label: "Profile & Settings", icon: "user" },
+  { id: "admin", label: "Admin Dashboard", icon: "lock" },
 ];
 
 function Logo({ light = false }: { light?: boolean }) {
@@ -819,6 +819,7 @@ function Sidebar({
   displayName,
   initials,
   profile,
+  isAdmin,
 }: {
   view: View;
   setView: (v: View) => void;
@@ -828,6 +829,7 @@ function Sidebar({
   displayName: string;
   initials: string;
   profile: StudentAcademicProfile | null;
+  isAdmin: boolean;
 }) {
   return (
     <aside className={`sidebar ${open ? "open" : ""}`}>
@@ -837,7 +839,7 @@ function Sidebar({
       </div>
       <div className="semester-chip"><span>ACADEMIC PROFILE</span><strong>{profile?.semester || "Semester not set"}</strong></div>
       <nav>
-        {navItems.map((item) => (
+        {navItems.filter((item) => item.id !== "admin" || isAdmin).map((item) => (
           <button key={item.id} className={view === item.id ? "active" : ""} onClick={() => { setView(item.id); setOpen(false); }}>
             <Icon name={item.icon} size={19} /><span>{item.label}</span>
           </button>
@@ -1580,6 +1582,7 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [academicProfile, setAcademicProfile] = useState<StudentAcademicProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const isAdmin = session?.user.app_metadata?.role === "admin";
   const [darkMode, setDarkMode] = useState(() => window.localStorage.getItem("academic-planner-theme") === "dark");
 
   useEffect(() => {
@@ -1602,6 +1605,12 @@ export default function App() {
       }
       if (event === "PASSWORD_RECOVERY") {
         setView("reset-password");
+        setAuthLoading(false);
+        return;
+      }
+      if (nextSession.user.app_metadata?.role === "admin") {
+        setAcademicProfile(null);
+        setView("admin");
         setAuthLoading(false);
         return;
       }
@@ -1640,11 +1649,12 @@ export default function App() {
     void supabase.from("student_profiles").select("user_id").eq("user_id", session.user.id).maybeSingle()
       .then(({ data, error }) => setView(!error && data ? "home" : "setup"));
   }} />;
+  if (isAdmin) return <div className="admin-shell"><AdminDashboard onSignOut={signOut} /></div>;
   if (view === "setup") return <SetupScreen setView={setView} userId={session.user.id} onSignOut={signOut} onProfileSaved={setAcademicProfile} />;
 
   return (
     <div className="app-shell">
-      <Sidebar view={view} setView={setView} onSignOut={signOut} open={menuOpen} setOpen={setMenuOpen} displayName={displayName} initials={initials} profile={academicProfile} />
+      <Sidebar view={view} setView={setView} onSignOut={signOut} open={menuOpen} setOpen={setMenuOpen} displayName={displayName} initials={initials} profile={academicProfile} isAdmin={isAdmin} />
       {menuOpen && (
         <button className="menu-overlay" onClick={() => setMenuOpen(false)} aria-label="Close menu" />
       )}
@@ -1654,13 +1664,13 @@ export default function App() {
         {view === "courses" && <Courses setView={setView} />}
         {view === "class" && <ClassTimetable />}
         {view === "planner" && <TimetableBuilder />}
-        {view === "calendar" && <AcademicCalendar />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
+        {view === "admin" && isAdmin && <AdminDashboard />}
         {view === "profile" && <Profile setView={setView} onSignOut={signOut} displayName={displayName} email={session.user.email || ""} initials={initials} profile={academicProfile} darkMode={darkMode} onToggleDarkMode={toggleDarkMode} />}
       </main>
       <nav className="bottom-nav">
-        {navItems.slice(0, 5).map((item) => (
+        {navItems.filter((item) => item.id !== "admin" || isAdmin).slice(0, 5).map((item) => (
           <button key={item.id} className={view === item.id ? "active" : ""} onClick={() => setView(item.id)}>
             <Icon name={item.icon} size={20} />
             <span>{item.label.replace(" Timetable", "")}</span>

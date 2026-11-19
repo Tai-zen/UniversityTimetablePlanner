@@ -7,7 +7,7 @@ require_once __DIR__ . '/../src/CurriculumRepository.php';
 require_once __DIR__ . '/../src/PortalClient.php';
 require_once __DIR__ . '/../src/CurriculumParser.php';
 require_once __DIR__ . '/../src/CurriculumService.php';
-require_once __DIR__ . '/../src/AcademicCalendarService.php';
+require_once __DIR__ . '/../src/AdminService.php';
 require_once __DIR__ . '/../src/TimetableImportRepository.php';
 require_once __DIR__ . '/../src/TimetableDocumentExtractor.php';
 
@@ -32,7 +32,7 @@ if ($origin !== '') {
     header('Vary: Origin');
 }
 
-header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
+header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Admin-Key');
 header('Access-Control-Max-Age: 86400');
 
@@ -49,26 +49,37 @@ try {
         respond(200, ['status' => 'ok', 'service' => 'RUN curriculum API']);
     }
 
+    $adminEndpoint = str_starts_with($path, '/api/admin/');
     $studentEndpoint =
-        ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable', '/api/academic-calendar'], true))
+        ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable'], true))
         || ($method === 'POST' && in_array($path, ['/api/curriculum', '/api/timetable/import', '/api/timetable/edit'], true))
         || ($method === 'DELETE' && $path === '/api/timetable');
 
-    $authenticatedUserId = $studentEndpoint ? requireSupabaseUser() : null;
+    $authenticatedUserId = ($studentEndpoint || $adminEndpoint) ? requireSupabaseUser() : null;
+    if ($adminEndpoint) requireSupabaseAdmin();
 
-    // The official academic calendar is fetched directly from the university portal.
-    // It does not depend on the application's database being available.
-    if ($method === 'GET' && $path === '/api/academic-calendar') {
-        $calendar = (new AcademicCalendarService())->fetch();
-        respond(200, $calendar);
+    $body = json_decode(file_get_contents('php://input') ?: '{}', true);
+    if (!is_array($body)) $body = [];
+    $db = Database::connection();
+    $adminService = new AdminService($db);
+
+    if ($method === 'GET' && $path === '/api/admin/users') {
+        $users=$adminService->users();
+        $activeAfter=time()-30*86400;
+        $active=array_values(array_filter($users,static fn(array $u):bool=>!empty($u['lastSignInAt'])&&strtotime((string)$u['lastSignInAt']) >= $activeAfter&&!$u['bannedUntil']));
+        respond(200,['users'=>$users,'registeredCount'=>count($users),'activeCount'=>count($active)]);
+    }
+    if ($method === 'POST' && preg_match('#^/api/admin/users/([0-9a-f-]+)/status$#i',$path,$match)) {
+        $target=$match[1]; if($target===(string)$authenticatedUserId) respond(400,['error'=>'You cannot suspend your own administrator account.']);
+        $adminService->setUserBan($target,($body['active']??true)===false);
+        respond(200,['message'=>'User status updated.']);
     }
 
-    $db = Database::connection();
+
     $repository = new CurriculumRepository($db);
     $service = new CurriculumService($repository, new PortalClient(), new CurriculumParser());
     $timetableRepository = new TimetableImportRepository($db);
-    $body = json_decode(file_get_contents('php://input') ?: '{}', true);
-    if (!is_array($body)) $body = [];
+
 
     if ($method === 'GET' && $path === '/api/curriculum/options') {
         respond(200, $service->getOptions());
@@ -304,4 +315,21 @@ function requireSupabaseUser(): string
         respond(401, ['error' => 'Supabase did not return a valid signed-in user.']);
     }
     return $user['id'];
+}
+
+
+/** Verify an authenticated Supabase user has a server-controlled admin role. */
+function requireSupabaseAdmin(): void
+{
+    $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    if ($authorization === '' && function_exists('getallheaders')) {
+        foreach (getallheaders() as $name => $value) if (strcasecmp($name, 'Authorization') === 0) { $authorization = $value; break; }
+    }
+    if (!preg_match('/^Bearer\\s+(.+)$/i', trim($authorization), $matches)) respond(401, ['error'=>'Please sign in.']);
+    $url=rtrim(Config::get('SUPABASE_URL','') ?? '','/'); $key=Config::get('SUPABASE_PUBLISHABLE_KEY','') ?? '';
+    $h=curl_init($url.'/auth/v1/user');
+    curl_setopt_array($h,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>15,CURLOPT_HTTPHEADER=>['apikey: '.$key,'Authorization: Bearer '.$matches[1]]]);
+    $body=curl_exec($h); $status=(int)curl_getinfo($h,CURLINFO_RESPONSE_CODE); curl_close($h);
+    $user=is_string($body)?json_decode($body,true):null;
+    $configuredAdminEmail = strtolower(trim((string) Config::get('ADMIN_EMAIL', 'admin@planner.com')));\n    if($status!==200||!is_array($user)||($user['app_metadata']['role']??'')!=='admin'||strtolower((string)($user['email']??''))!==$configuredAdminEmail) respond(403,['error'=>'Administrator access required.']);
 }
