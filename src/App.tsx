@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import TimetableBuilder from "./components/TimetableBuilder";
-import AcademicCalendar from "./components/AcademicCalendar";
 import AdminDashboard from "./components/AdminDashboard";
 import { findScheduleConflicts, toMinutes, type ScheduleSlot } from "./lib/schedule-engine";
 
@@ -15,7 +14,6 @@ type View =
   | "home"
   | "class"
   | "planner"
-  | "calendar"
   | "exam"
   | "notifications"
   | "profile"
@@ -296,7 +294,6 @@ const navItems: { id: View; label: string; icon: IconName }[] = [
   { id: "courses", label: "My Courses", icon: "book" },
   { id: "class", label: "Class Timetable", icon: "calendar" },
   { id: "planner", label: "Timetable Generator", icon: "sparkle" },
-  { id: "calendar", label: "Academic Calendar", icon: "calendar" },
   { id: "exam", label: "Exam Timetable", icon: "exam" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "profile", label: "Profile & Settings", icon: "user" },
@@ -1611,6 +1608,12 @@ export default function App() {
         setAuthLoading(false);
         return;
       }
+      if (nextSession.user.app_metadata?.role === "admin") {
+        setAcademicProfile(null);
+        setView("admin");
+        setAuthLoading(false);
+        return;
+      }
       try {
         const { data, error } = await supabase.from("student_profiles").select("faculty, department, programme, programme_label, level, semester").eq("user_id", nextSession.user.id).maybeSingle();
         if (error) throw error;
@@ -1646,6 +1649,7 @@ export default function App() {
     void supabase.from("student_profiles").select("user_id").eq("user_id", session.user.id).maybeSingle()
       .then(({ data, error }) => setView(!error && data ? "home" : "setup"));
   }} />;
+  if (isAdmin) return <div className="admin-shell"><AdminDashboard onSignOut={signOut} /></div>;
   if (view === "setup") return <SetupScreen setView={setView} userId={session.user.id} onSignOut={signOut} onProfileSaved={setAcademicProfile} />;
 
   return (
@@ -1660,7 +1664,6 @@ export default function App() {
         {view === "courses" && <Courses setView={setView} />}
         {view === "class" && <ClassTimetable />}
         {view === "planner" && <TimetableBuilder />}
-        {view === "calendar" && <AcademicCalendar />}
         {view === "exam" && <ExamTimetable />}
         {view === "notifications" && <Notifications />}
         {view === "admin" && isAdmin && <AdminDashboard />}
