@@ -7,7 +7,6 @@ require_once __DIR__ . '/../src/CurriculumRepository.php';
 require_once __DIR__ . '/../src/PortalClient.php';
 require_once __DIR__ . '/../src/CurriculumParser.php';
 require_once __DIR__ . '/../src/CurriculumService.php';
-require_once __DIR__ . '/../src/AcademicCalendarService.php';
 require_once __DIR__ . '/../src/AdminService.php';
 require_once __DIR__ . '/../src/TimetableImportRepository.php';
 require_once __DIR__ . '/../src/TimetableDocumentExtractor.php';
@@ -51,10 +50,9 @@ try {
     }
 
     $adminEndpoint = str_starts_with($path, '/api/admin/');
-    $calendarWriteEndpoint = $method === 'POST' && $path === '/api/academic-calendar/events';
     $studentEndpoint =
-        ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable', '/api/academic-calendar'], true))
-        || ($method === 'POST' && in_array($path, ['/api/curriculum', '/api/timetable/import', '/api/timetable/edit', '/api/academic-calendar/events'], true))
+        ($method === 'GET' && in_array($path, ['/api/curriculum/options', '/api/timetable'], true))
+        || ($method === 'POST' && in_array($path, ['/api/curriculum', '/api/timetable/import', '/api/timetable/edit'], true))
         || ($method === 'DELETE' && $path === '/api/timetable');
 
     $authenticatedUserId = ($studentEndpoint || $adminEndpoint) ? requireSupabaseUser() : null;
@@ -65,22 +63,6 @@ try {
     $db = Database::connection();
     $adminService = new AdminService($db);
 
-    if ($method === 'GET' && $path === '/api/academic-calendar') {
-        $events = $adminService->events();
-        if (!$events) {
-            $live = (new AcademicCalendarService())->fetch();
-            foreach (($live['events'] ?? []) as $event) {
-                $adminService->addEvent(['title'=>$event['title'],'startsAt'=>$event['startsAt'],'endsAt'=>$event['endsAt'] ?? null,'eventType'=>$event['eventType'] ?? 'academic','semester'=>$event['semester'] ?? null], (string)$authenticatedUserId, 'portal');
-            }
-            $events = $adminService->events();
-        }
-        respond(200, ['events'=>$events,'updatedAt'=>gmdate(DATE_ATOM),'source'=>'database','stale'=>false]);
-    }
-
-    if ($method === 'POST' && $path === '/api/academic-calendar/events') {
-        $event=$adminService->addEvent($body,(string)$authenticatedUserId,'user');
-        respond(201,['event'=>$event,'message'=>'Your calendar event has been added.']);
-    }
     if ($method === 'GET' && $path === '/api/admin/users') {
         $users=$adminService->users();
         $activeAfter=time()-30*86400;
@@ -92,25 +74,12 @@ try {
         $adminService->setUserBan($target,($body['active']??true)===false);
         respond(200,['message'=>'User status updated.']);
     }
-    if ($adminEndpoint && $method === 'GET' && $path === '/api/admin/calendar/events') {
-        respond(200,['events'=>$adminService->events()]);
-    }
-    if ($adminEndpoint && $method === 'PUT' && preg_match('#^/api/admin/calendar/events/([0-9a-f-]+)$#i',$path,$match)) {
-        if(!$adminService->updateAdminEvent($match[1],$body)) respond(404,['error'=>'Admin-owned event not found.']);
-        respond(200,['message'=>'Calendar event updated.']);
-    }
-    if ($adminEndpoint && $method === 'DELETE' && preg_match('#^/api/admin/calendar/events/([0-9a-f-]+)$#i',$path,$match)) {
-        if(!$adminService->deleteAdminEvent($match[1])) respond(404,['error'=>'Admin-owned event not found.']);
-        respond(200,['message'=>'Calendar event deleted.']);
-    }
+
 
     $repository = new CurriculumRepository($db);
     $service = new CurriculumService($repository, new PortalClient(), new CurriculumParser());
     $timetableRepository = new TimetableImportRepository($db);
-    if ($method === 'POST' && $path === '/api/admin/calendar/events') {
-        $event = $adminService->addEvent($body, (string)$authenticatedUserId, 'admin');
-        respond(201, ['event'=>$event,'message'=>'Shared calendar event created.']);
-    }
+
 
     if ($method === 'GET' && $path === '/api/curriculum/options') {
         respond(200, $service->getOptions());
