@@ -25,7 +25,13 @@ $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowedOrigins = array_values(array_filter(array_map('trim', explode(',', Config::get('FRONTEND_ORIGIN', 'http://localhost:8443') ?? ''))));
 
 if ($origin !== '') {
-    if (!in_array($origin, $allowedOrigins, true)) {
+    // Allow explicitly configured origins plus Vercel preview deployments for this project.
+    // Preview URLs are constrained to this project and team; no broad *.vercel.app wildcard.
+    $isProjectPreview = (bool) preg_match(
+        '#^https://university-timetable-planner-[a-z0-9-]+-tai-zens-projects\\.vercel\\.app$#i',
+        $origin
+    );
+    if (!in_array($origin, $allowedOrigins, true) && !$isProjectPreview) {
         respond(403, ['error' => 'This origin is not allowed by the API CORS policy.']);
     }
     header('Access-Control-Allow-Origin: ' . $origin);
